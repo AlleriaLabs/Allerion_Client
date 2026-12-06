@@ -12,12 +12,17 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -136,12 +146,184 @@ private fun AboutInfoButton(onClick: () -> Unit) {
 }
 
 @Composable
+private fun ActivityNotificationButton(activeCount: Int, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(CircleShape).tap(onClick), contentAlignment = Alignment.Center) {
+        Icon24(Ic.Bell, if (activeCount > 0) Red else Mut, 22.dp)
+        if (activeCount > 0) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)
+                .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                .clip(CircleShape).background(Err).border(1.5.dp, Bg, CircleShape)
+                .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text(if (activeCount > 9) "9+" else activeCount.toString(),
+                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 fun SummaryStat(label: String, value: String, color: Color, modifier: Modifier) {
-    val shape = RoundedCornerShape(17.dp)
-    Box(modifier.clip(shape).background(Surf).border(1.dp, Line.copy(alpha = 0.82f), shape)) {
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 13.dp)) {
-            Text(value, fontSize = AppType.title, fontWeight = FontWeight.ExtraBold, color = color, maxLines = 1)
-            Text(label, fontSize = AppType.caption, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val shape = RoundedCornerShape(19.dp)
+    Box(modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(color.copy(alpha = 0.15f), Surf2, Surf)))
+        .border(1.dp, color.copy(alpha = 0.24f), shape)) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent)),
+                radius = size.minDimension * 0.78f, center = Offset(size.width, 0f))
+        }
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Text(value, fontSize = AppType.title, fontWeight = FontWeight.ExtraBold, color = Txt, maxLines = 1)
+            Text(label, fontSize = AppType.caption, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun FleetHeroCard(
+    online: Int, offline: Int, checking: Int, total: Int,
+    title: String, subtitle: String, modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(27.dp)
+    val resolved = online + offline
+    val progress = if (resolved == 0) 0 else (online * 100 / resolved)
+    val accent = when {
+        offline > 0 -> Amber
+        checking > 0 || total == 0 -> Blue
+        else -> GreenLight
+    }
+    Box(modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xFF28164A), Color(0xFF19132F), Color(0xFF111B31))))
+        .border(1.dp, Red.copy(alpha = 0.40f), shape)) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(Red.copy(alpha = 0.22f), Color.Transparent)),
+                radius = size.width * 0.78f, center = Offset(size.width * 0.98f, size.height * 0.04f))
+            drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.18f), Color.Transparent)),
+                radius = size.width * 0.66f, center = Offset(size.width * 0.04f, size.height * 1.05f))
+            val orbit = size.width * 0.31f
+            drawCircle(Color.White.copy(alpha = 0.045f), radius = orbit, center = Offset(size.width * 0.88f, size.height * 0.25f),
+                style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.035f), radius = orbit * 0.72f, center = Offset(size.width * 0.88f, size.height * 0.25f),
+                style = Stroke(width = 1.dp.toPx()))
+        }
+        Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("FLEET COMMAND", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("System health", color = Txt, fontSize = AppType.title, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+                    .border(1.dp, accent.copy(alpha = 0.30f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(when {
+                        total == 0 -> "NO SERVERS"
+                        offline > 0 -> "$offline DOWN"
+                        checking > 0 -> "CHECKING"
+                        else -> "ALL ONLINE"
+                    }, color = accent, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(if (resolved == 0) "—" else "$progress%", color = Txt, fontSize = 43.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.8).sp)
+                    Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                    Text(subtitle, color = Mut, fontSize = AppType.small, lineHeight = 18.sp)
+                }
+                Box(Modifier.padding(start = 8.dp)) {
+                    FleetHealthRing(online, offline, checking, total)
+                }
+            }
+            if (total > 0) {
+                FleetDistributionBar(online, offline, checking, total)
+            } else {
+                Text("Connect a server to activate live fleet monitoring.", color = Mut, fontSize = AppType.small)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FleetHealthRing(online: Int, offline: Int, checking: Int, total: Int) {
+    val resolved = online + offline
+    val progress = if (resolved == 0) 0f else online.toFloat() / resolved.toFloat()
+    val accent = when {
+        offline > 0 -> if (online == 0) Err else Amber
+        checking > 0 || total == 0 -> Blue
+        else -> Green
+    }
+    Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 7.dp.toPx()
+            drawArc(
+                color = Line,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            if (resolved > 0) {
+                drawArc(
+                    color = Green,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                if (offline > 0) {
+                    drawArc(
+                        color = Err,
+                        startAngle = -90f + 360f * progress,
+                        sweepAngle = 360f * offline / resolved.toFloat(),
+                        useCenter = false,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                }
+            } else {
+                drawArc(
+                    color = Blue.copy(alpha = 0.75f),
+                    startAngle = -90f,
+                    sweepAngle = 92f,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(if (resolved == 0) "—" else "${(progress * 100).roundToInt()}%",
+                color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("ONLINE", color = Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+        }
+    }
+}
+
+@Composable
+private fun FleetDistributionBar(online: Int, offline: Int, checking: Int, total: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Track)) {
+            if (total > 0) {
+                if (online > 0) Box(Modifier.weight(online.toFloat()).fillMaxHeight().background(Green))
+                if (offline > 0) Box(Modifier.weight(offline.toFloat()).fillMaxHeight().background(Err))
+                if (checking > 0) Box(Modifier.weight(checking.toFloat()).fillMaxHeight().background(Blue))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Green))
+                Spacer(Modifier.width(5.dp))
+                Text("$online online", color = Mut, fontSize = AppType.micro)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Err))
+                Spacer(Modifier.width(5.dp))
+                Text("$offline offline", color = Mut, fontSize = AppType.micro)
+            }
+            if (checking > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Blue))
+                Spacer(Modifier.width(5.dp))
+                Text("$checking checking", color = Mut, fontSize = AppType.micro)
+            }
         }
     }
 }
@@ -201,48 +383,134 @@ fun ExpandedBody(sv: Server, j: JSONObject?, err: String?, onOpen: () -> Unit, o
 @Composable
 fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onEdit: () -> Unit,
                onDelete: () -> Unit, onStatus: (Int) -> Unit, modifier: Modifier = Modifier, lastSeen: Long? = null) {
-    val r by rememberStats(sv, if (expanded) 3_000L else 10_000L)       // collapsed cards only need status, so they poll slowly
+    val r by rememberStats(sv, 10_000L)
     val j = r.json
     val code = when { j != null && r.error == null -> 1; r.error != null -> 2; else -> 0 }
     LaunchedEffect(statusKey, code, j) { onStatus(code) }
-    val rot by animateFloatAsState(if (expanded) 180f else 0f, tween(260, easing = FastOutSlowInEasing), label = "chevron")
-    var confirm by remember { mutableStateOf(false) }
-    Panel(modifier) {
-        Row(Modifier.fillMaxWidth().tap(onToggle), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Surf2), contentAlignment = Alignment.Center) { Icon24(Ic.Server, Mut, 20.dp) }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(sv.name, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold, color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sv.url.removePrefix("http://").removePrefix("https://"), fontSize = AppType.small, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sv.group.uppercase(), fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = Red, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(lastSeen?.let { FleetPresenceStore.formatAge(it) } ?: "Awaiting first successful check", fontSize = AppType.micro, color = if (FleetPresenceStore.isStale(lastSeen)) Amber else Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                j?.let { stats ->
-                    val metrics = listOfNotNull(
-                        stats.optDouble("cpu", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "CPU ${value.roundToInt()}%" },
-                        stats.optDouble("ram", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "RAM ${value.roundToInt()}%" },
-                        stats.optDouble("temp", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "${value.roundToInt()}°C" }
-                    )
-                    if (metrics.isNotEmpty()) Text(metrics.joinToString("  ·  "), fontSize = AppType.micro, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+    val uptime = j?.optLong("uptime_s")?.takeIf { it >= 0L }?.let { seconds ->
+        val days = seconds / 86_400L
+        val hours = (seconds % 86_400L) / 3_600L
+        val minutes = (seconds % 3_600L) / 60L
+        when {
+            days > 0 -> "${days}d ${hours}h"
+            hours > 0 -> "${hours}h ${minutes}m"
+            else -> "${minutes}m"
+        }
+    } ?: "—"
+    val responseMs = ApiClient.lastRequestDurationMs.takeIf { it >= 0 }?.let { "${it} ms" } ?: "—"
+    val accent = when (code) { 1 -> GreenLight; 2 -> Err; else -> Blue }
+    val groupKey = sv.category.trim().lowercase()
+    val groupAccent = when {
+        groupKey == "media" -> Color(0xFF5EDBFF)
+        groupKey == "front-end" -> Color(0xFFB56CFF)
+        groupKey == "back-end" -> Color(0xFFFFBE78)
+        groupKey == "productivity" -> Color(0xFF42D6B0)
+        groupKey == "security" -> Color(0xFFFF82B2)
+        else -> DeepRed
+    }
+    val shape = RoundedCornerShape(23.dp)
+
+    Box(modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier.fillMaxWidth().clip(shape)
+                .background(Brush.linearGradient(listOf(
+                    groupAccent.copy(alpha = 0.22f), Color(0xFF1B1430), Color(0xFF111326)
+                )))
+                .border(1.dp, groupAccent.copy(alpha = 0.30f), shape)
+                .tap(onOpen)
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                val cx = size.width * 0.91f
+                val cy = size.height * 0.23f
+                val motif = groupAccent.copy(alpha = 0.14f)
+                // Group identity is expressed as a subtle oversized background motif,
+                // rather than a separate floating server icon.
+                when {
+                    groupKey == "media" -> {
+                        for (i in 0..2) {
+                            val y = cy + i * 19.dp.toPx()
+                            drawOval(motif, topLeft = Offset(cx - 43.dp.toPx(), y),
+                                size = Size(86.dp.toPx(), 25.dp.toPx()), style = Stroke(2.dp.toPx()))
+                            drawLine(motif, Offset(cx - 43.dp.toPx(), y + 12.dp.toPx()),
+                                Offset(cx - 43.dp.toPx(), y + 19.dp.toPx()), 2.dp.toPx())
+                            drawLine(motif, Offset(cx + 43.dp.toPx(), y + 12.dp.toPx()),
+                                Offset(cx + 43.dp.toPx(), y + 19.dp.toPx()), 2.dp.toPx())
+                        }
+                    }
+                    groupKey == "security" -> {
+                        val nodes = listOf(Offset(cx, cy), Offset(cx - 48.dp.toPx(), cy + 34.dp.toPx()),
+                            Offset(cx + 48.dp.toPx(), cy + 34.dp.toPx()), Offset(cx, cy + 68.dp.toPx()))
+                        listOf(1, 2, 3).forEach { drawLine(motif, nodes[0], nodes[it], 2.dp.toPx()) }
+                        nodes.forEach { drawCircle(motif, 7.dp.toPx(), it) }
+                    }
+                    groupKey == "front-end" -> {
+                        for (i in 1..3) drawCircle(motif, i * 24.dp.toPx(), Offset(cx, cy),
+                            style = Stroke(2.dp.toPx()))
+                        drawLine(motif, Offset(cx - 72.dp.toPx(), cy), Offset(cx + 72.dp.toPx(), cy), 2.dp.toPx())
+                        drawLine(motif, Offset(cx, cy - 72.dp.toPx()), Offset(cx, cy + 72.dp.toPx()), 2.dp.toPx())
+                    }
+                    groupKey == "back-end" -> {
+                        val left = cx - 37.dp.toPx()
+                        val right = cx + 37.dp.toPx()
+                        drawLine(motif, Offset(left + 15.dp.toPx(), cy - 25.dp.toPx()), Offset(left, cy), 3.dp.toPx())
+                        drawLine(motif, Offset(left, cy), Offset(left + 15.dp.toPx(), cy + 25.dp.toPx()), 3.dp.toPx())
+                        drawLine(motif, Offset(right - 15.dp.toPx(), cy - 25.dp.toPx()), Offset(right, cy), 3.dp.toPx())
+                        drawLine(motif, Offset(right, cy), Offset(right - 15.dp.toPx(), cy + 25.dp.toPx()), 3.dp.toPx())
+                        drawLine(motif, Offset(cx - 8.dp.toPx(), cy + 28.dp.toPx()), Offset(cx + 8.dp.toPx(), cy - 28.dp.toPx()), 3.dp.toPx())
+                    }
+                    else -> {
+                        drawCircle(motif, 72.dp.toPx(), Offset(cx, cy), style = Stroke(2.dp.toPx()))
+                        drawCircle(motif, 49.dp.toPx(), Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
+                        drawCircle(motif, 5.dp.toPx(), Offset(cx + 50.dp.toPx(), cy - 25.dp.toPx()))
+                    }
+                }
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent)),
+                    radius = size.width * 0.48f, center = Offset(size.width, 0f))
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(sv.name, modifier = Modifier.weight(1f), fontSize = AppType.bodyStrong,
+                        fontWeight = FontWeight.Bold, color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.clip(CircleShape).background(groupAccent.copy(alpha = 0.16f))
+                        .border(1.dp, groupAccent.copy(alpha = 0.32f), CircleShape)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)) {
+                        Text(sv.category, color = groupAccent, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(when (code) {
+                        1 -> "Monitoring connection is healthy"
+                        2 -> "Unable to reach monitoring API"
+                        else -> "Waiting for first response"
+                    }, modifier = Modifier.weight(1f), fontSize = AppType.caption, color = Mut,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    StatusLabel(code)
+                    Spacer(Modifier.width(4.dp))
+                    Icon24(Ic.ChevronD, Mut, 18.dp, Modifier.graphicsLayer { rotationZ = -90f }, "Open server details")
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                        .background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 11.dp, vertical = 9.dp)) {
+                        Text("UPTIME", color = Dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(uptime, color = Txt, fontSize = AppType.body, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                        .background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 11.dp, vertical = 9.dp)) {
+                        Text("API RESPONSE", color = Dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(responseMs, color = accent, fontSize = AppType.body, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (r.error != null) {
+                    Text(r.error ?: "", color = Err, fontSize = AppType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            StatusLabel(code)
-            Spacer(Modifier.width(6.dp))
-            Icon24(Ic.ChevronD, Mut, 20.dp, Modifier.graphicsLayer { rotationZ = rot }, if (expanded) "Collapse" else "Expand")
-        }
-        AnimatedVisibility(visible = expanded, enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
-            exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140))) {
-            ExpandedBody(sv, j, r.error, onOpen, onEdit) { confirm = true }
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        confirmButton = { TextButton({ confirm = false; onDelete() }) { Text("Delete", color = Err) } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel", color = Mut) } },
-        title = { Text("Delete ${sv.name}?") },
-        text = { Text("This removes the server from ALLERION. The server itself and its recorded history are not affected.") },
-        containerColor = Surf2, titleContentColor = Txt, textContentColor = Mut)
 }
-
 @Composable
 fun AddFab(onClick: () -> Unit, modifier: Modifier) {
     Row(
@@ -258,20 +526,54 @@ fun AddFab(onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
+private fun ModuleTileArtwork(accent: Color, modifier: Modifier = Modifier) {
+    val reduceMotion = LocalReduceMotion.current
+    val motion = rememberInfiniteTransition(label = "tile-art")
+    val drift by motion.animateFloat(
+        initialValue = if (reduceMotion) 0f else -10f,
+        targetValue = if (reduceMotion) 0f else 10f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "tile-drift"
+    )
+    Canvas(modifier) {
+        val cx = size.width * 0.70f + drift
+        val cy = size.height * 0.34f
+        val radius = size.minDimension * 0.24f
+        drawCircle(accent.copy(alpha = 0.10f), radius * 2.3f, Offset(cx, cy))
+        drawCircle(accent.copy(alpha = 0.20f), radius, Offset(cx, cy), style = Stroke(width = 1.2.dp.toPx()))
+        drawCircle(accent.copy(alpha = 0.34f), radius * 0.58f, Offset(cx, cy), style = Stroke(width = 1.dp.toPx()))
+        drawCircle(accent.copy(alpha = 0.72f), 3.dp.toPx(), Offset(cx + radius * 0.72f, cy - radius * 0.68f))
+        drawCircle(accent.copy(alpha = 0.52f), 2.dp.toPx(), Offset(cx - radius * 0.82f, cy + radius * 0.50f))
+        drawLine(accent.copy(alpha = 0.20f), Offset(cx - radius * 1.65f, cy + radius * 1.25f),
+            Offset(cx - radius * 0.82f, cy + radius * 0.50f), 1.dp.toPx())
+    }
+}
+
+@Composable
 fun HubModuleCard(icon: Ic, title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit, live: Boolean = false) {
-    Panel(modifier = modifier.heightIn(min = 124.dp).tap(onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.20f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                Icon24(icon, accent, 19.dp)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier.heightIn(min = 148.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), Surf, Surf2)))
+            .border(1.dp, accent.copy(alpha = 0.28f), shape).tap(onClick)
+    ) {
+        ModuleTileArtwork(accent, Modifier.fillMaxWidth().height(112.dp).align(Alignment.TopEnd))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.05f)))))
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(43.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.10f))))
+                    .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                    Icon24(icon, accent, 21.dp)
+                }
+                Spacer(Modifier.weight(1f))
+                if (live) PulseDot(accent, true, 7.dp)
+                else Icon24(Ic.ChevronD, accent.copy(alpha = 0.85f), 16.dp, Modifier.graphicsLayer { rotationZ = -90f })
             }
-            Spacer(Modifier.weight(1f))
-            if (live) PulseDot(accent, true, 7.dp)
-            else Icon24(Ic.ChevronD, Dim, 16.dp, Modifier.graphicsLayer { rotationZ = -90f })
+            Spacer(Modifier.height(16.dp))
+            Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Mut, fontSize = AppType.caption, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Mut, fontSize = AppType.caption, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -338,20 +640,13 @@ private fun HomeActivityAlerts(onOpen: () -> Unit, modifier: Modifier = Modifier
 fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen: (Int) -> Unit, onEdit: (Int) -> Unit,
          onDelete: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onIntegrations: () -> Unit, onUsers: () -> Unit,
          onLiveUsers: () -> Unit, onAnalytics: () -> Unit, onActivity: () -> Unit, onSeerrRequests: () -> Unit,
-         onServerManagement: () -> Unit, serverManagementPage: Boolean = false, onBack: () -> Unit = {},
+         onServerManagement: () -> Unit, serverManagementPage: Boolean = false, onBack: () -> Unit = {}, updateAvailable: Boolean = false,
          onAbout: () -> Unit = {}) {
     val context = LocalContext.current
     val status = remember { mutableStateMapOf<String, Int>() }
-    val groupPreferences = remember(context) {
-        context.getSharedPreferences("fleet_preferences", android.content.Context.MODE_PRIVATE)
-    }
-    var selectedGroup by remember(groupPreferences) {
-        mutableStateOf(groupPreferences.getString("selected_group", "All groups") ?: "All groups")
-    }
-    var groupMenuExpanded by remember { mutableStateOf(false) }
-    fun keyOf(i: Int, sv: Server) = "$i|"+sv.url.trim().trimEnd('/').lowercase()
-    // Keep the Phase 2 fleet-wide health poll: every registered server is checked,
-    // regardless of the selected group, with bounded concurrency.
+    fun keyOf(i: Int, sv: Server) = "$i|" + sv.url.trim().trimEnd('/').lowercase()
+
+    // Keep fleet health current without blocking the UI; concurrency is bounded for larger installations.
     LaunchedEffect(servers) {
         while (true) {
             val gate = Semaphore(4)
@@ -376,126 +671,192 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
             delay(10_000L)
         }
     }
-    val groups = servers.map { it.group.trim().ifEmpty { "Ungrouped" } }.distinct().sorted()
-    LaunchedEffect(selectedGroup) {
-        groupPreferences.edit().putString("selected_group", selectedGroup).apply()
-    }
-    LaunchedEffect(groups) {
-        if (selectedGroup != "All groups" && selectedGroup !in groups) selectedGroup = "All groups"
-    }
+
     val visibleServers = servers.mapIndexed { index, server -> index to server }
-        .filter { (_, server) -> selectedGroup == "All groups" || server.group.trim().ifEmpty { "Ungrouped" } == selectedGroup }
     val codes = servers.mapIndexed { i, sv -> status[keyOf(i, sv)] ?: 0 }
-    val online = codes.count { it == 1 }; val offline = codes.count { it == 2 }
+    val online = codes.count { it == 1 }
+    val offline = codes.count { it == 2 }
+    val checking = codes.any { it == 0 }
     val availability = if (online + offline == 0) "–" else "${(online * 100f / (online + offline)).roundToInt()}%"
+    val healthTitle = when {
+        servers.isEmpty() -> "Your overview starts here"
+        offline > 0 -> "${offline} ${if (offline == 1) "server needs" else "servers need"} attention"
+        checking -> "Checking your servers"
+        else -> "Everything is running smoothly"
+    }
+    val healthSubtitle = when {
+        servers.isEmpty() -> "Connect a server to start seeing clear, useful health information."
+        offline > 0 -> "Some servers are not responding. Open Server management to review them."
+        checking -> "We're checking your connected servers and updating their status."
+        else -> "Your connected infrastructure is online. We'll let you know if anything changes."
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(Red.copy(alpha = 0.11f), Color.Transparent)),
+                radius = size.width * 0.92f, center = Offset(size.width * 1.03f, size.height * 0.03f))
+            drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.09f), Color.Transparent)),
+                radius = size.width * 0.78f, center = Offset(-size.width * 0.12f, size.height * 0.56f))
+            val stars = listOf(Offset(0.13f,0.10f), Offset(0.82f,0.18f), Offset(0.68f,0.43f),
+                Offset(0.91f,0.67f), Offset(0.18f,0.82f), Offset(0.48f,0.93f))
+            stars.forEachIndexed { i, p ->
+                drawCircle(Color.White.copy(alpha = if (i % 2 == 0) 0.25f else 0.13f),
+                    radius = if (i % 3 == 0) 1.7.dp.toPx() else 1.dp.toPx(),
+                    center = Offset(size.width * p.x, size.height * p.y))
+            }
+        }
         val wideLayout = maxWidth >= 720.dp
-        Column(Modifier.widthIn(max = 1100.dp).fillMaxHeight().fillMaxWidth().align(Alignment.TopCenter).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.widthIn(max = 1100.dp).fillMaxHeight().fillMaxWidth()
+                .align(Alignment.TopCenter).verticalScroll(rememberScrollState())
+        ) {
             HubHeader(
                 onSettings = onSettings,
                 onBack = if (serverManagementPage) onBack else null,
-                trailing = { if (!serverManagementPage) AboutInfoButton(onAbout) },
-                showSettings = serverManagementPage
+                trailing = {
+                    if (!serverManagementPage) {
+                        val activeCount = remember { mutableIntStateOf(0) }
+                        LaunchedEffect(Unit) {
+                            while (true) {
+                                activeCount.intValue = ActiveAlertStore.load(context).size
+                                delay(5_000L)
+                            }
+                        }
+                        ActivityNotificationButton(activeCount.intValue + if (updateAvailable) 1 else 0, onActivity)
+                    }
+                },
+                showSettings = true
             )
-            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Column(Modifier.padding(top = 10.dp, bottom = 3.dp).staggerIn(0), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (serverManagementPage) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("INFRASTRUCTURE", fontSize = AppType.micro, fontWeight = FontWeight.Bold, color = Red, letterSpacing = 1.55.sp)
-                                Text("Servers", fontSize = AppType.title, fontWeight = FontWeight.Bold, color = Txt, letterSpacing = (-0.25).sp)
-                            }
-                            IconBtn(Ic.Plus, "Add server", plain = true, onClick = onAdd)
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                if (!serverManagementPage) {
+                    Column(Modifier.padding(top = 9.dp, bottom = 1.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR SPACE", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                        Text("Overview", color = Txt, fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+                        Text("A clear picture of what's happening across your systems.", color = Mut, fontSize = AppType.small)
+                    }
+
+                    FleetHeroCard(
+                        online = online,
+                        offline = offline,
+                        checking = codes.count { it == 0 },
+                        total = servers.size,
+                        title = healthTitle,
+                        subtitle = healthSubtitle,
+                        modifier = Modifier.fillMaxWidth().staggerIn(0)
+                    )
+
+                    Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SummaryStat("Servers", servers.size.toString(), Txt, Modifier.weight(1f))
+                        SummaryStat("Online", online.toString(), Green, Modifier.weight(1f))
+                        SummaryStat("Needs attention", offline.toString(), if (offline > 0) Err else Txt, Modifier.weight(1.2f))
+                    }
+
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Your servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                            Text(if (servers.isEmpty()) "No connections yet" else "$online online · $offline offline · $availability availability",
+                                color = Dim, fontSize = AppType.caption)
                         }
-                        Text("Choose a server to open its available modules.", fontSize = AppType.small, color = Mut)
+                        TextButton(onClick = onServerManagement) { Text("Manage", color = Red, fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (servers.isEmpty()) {
+                        Panel(Modifier.fillMaxWidth().staggerIn(2)) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Box(Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(Surf2), contentAlignment = Alignment.Center) {
+                                    Icon24(Ic.Server, Blue, 27.dp)
+                                }
+                                Text("Connect your first server", color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Add your Allerion monitoring service to see live performance, alerts and history here.",
+                                    color = Mut, fontSize = AppType.small, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                                Button(
+                                    onClick = onAdd,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+                                ) {
+                                    Icon24(Ic.Plus, Color.White, 17.dp)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Add a server")
+                                }
+                            }
+                        }
                     } else {
-                        Text("ALLERIA LABS · INFRASTRUCTURE", fontSize = AppType.micro, fontWeight = FontWeight.Bold, color = Red, letterSpacing = 1.55.sp)
-                        Text("Control Center", fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, color = Txt, letterSpacing = (-0.5).sp)
-                        Text("Your infrastructure, connected and in view.", fontSize = AppType.small, color = Mut)
-                    }
-                }
-                if (!serverManagementPage) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HubModuleCard(Ic.Server, "Server Management", "Fleet, network and diagnostics", Color(0xFF77C7FF), Modifier.weight(1f).staggerIn(1), onServerManagement)
-                    HubModuleCard(Ic.Heart, "User Management", "Accounts, invitations and access", Color(0xFFFF8294), Modifier.weight(1f).staggerIn(2), onUsers)
-                }
-                if (!serverManagementPage) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HubModuleCard(Ic.Chart, "Jellyfin Analytics", "Viewing trends and rankings", Color(0xFFB7A2FF), Modifier.weight(1f).staggerIn(3), onAnalytics)
-                    HubModuleCard(Ic.Activity, "Live Users", "Who's online and watching", Color(0xFF62E0B0), Modifier.weight(1f).staggerIn(4), onLiveUsers, live = true)
-                }
-                if (!serverManagementPage) {
-                    HubModuleCard(Ic.Download, "Allervue Requests", "Your movie requests and availability", Color(0xFFFF8294),
-                        Modifier.fillMaxWidth().staggerIn(5), onSeerrRequests)
-                }
-                if (!serverManagementPage) {
-                    HomeActivityAlerts(onOpen = onActivity, modifier = Modifier.padding(top = 5.dp).staggerIn(6))
-                }
-                AnimatedVisibility(visible = serverManagementPage, enter = fadeIn(tween(240)) + androidx.compose.animation.expandVertically(tween(260)),
-                    exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(200))) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Panel(Modifier.fillMaxWidth().tap(onIntegrations)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFD6B4FF).copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center) { Icon24(Ic.Plug, Color(0xFFD6B4FF), 20.dp) }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Integration Center", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
-                                    Text("Connect Jellyfin, alerts and external services", color = Mut, fontSize = AppType.small)
-                                }
-                                Icon24(Ic.ChevronD, Dim, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                if (servers.isEmpty()) {
-                    Panel(Modifier.staggerIn(1)) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Surf2), contentAlignment = Alignment.Center) { Icon24(Ic.Server, Mut, 26.dp) }
-                            Spacer(Modifier.height(14.dp))
-                            Text("No servers yet", fontSize = AppType.titleSmall, fontWeight = FontWeight.SemiBold, color = Txt)
-                            Spacer(Modifier.height(4.dp))
-                            Text("Add the ALLERION monitoring service running on your home server to start watching it.", fontSize = AppType.body, color = Mut, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(18.dp))
-                        }
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        SummaryStat("Servers", "${servers.size}", Txt, Modifier.weight(1f))
-                        SummaryStat("Online", "$online", Green, Modifier.weight(1f))
-                        SummaryStat("Offline", "$offline", if (offline > 0) Err else Txt, Modifier.weight(1f))
-                        SummaryStat("Availability", availability, Txt, Modifier.weight(1.25f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Fleet view", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
-                            Text("${visibleServers.size} of ${servers.size} servers", color = Dim, fontSize = AppType.caption)
-                        }
-                        Box {
-                            OutlinedButton(onClick = { groupMenuExpanded = true }, shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Txt)) {
-                                Text(selectedGroup, color = Txt, fontSize = AppType.small)
-                                Spacer(Modifier.width(6.dp))
-                                Icon24(Ic.ChevronD, Mut, 16.dp)
-                            }
-                            DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("All groups") },
-                                    onClick = { selectedGroup = "All groups"; groupMenuExpanded = false }
+                        visibleServers.take(3).forEach { (i, sv) ->
+                            key(keyOf(i, sv)) {
+                                ServerCard(
+                                    sv, keyOf(i, sv), expanded == i,
+                                    { onExpand(if (expanded == i) null else i) },
+                                    { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                    Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv)
                                 )
-                                groups.forEach { group ->
-                                    DropdownMenuItem(
-                                        text = { Text(group) },
-                                        onClick = { selectedGroup = group; groupMenuExpanded = false }
-                                    )
-                                }
+                            }
+                        }
+                        if (servers.size > 3) {
+                            TextButton(onClick = onServerManagement, modifier = Modifier.align(Alignment.End)) {
+                                Text("View all ${servers.size} servers", color = Red)
                             }
                         }
                     }
-                    if (visibleServers.isEmpty()) {
-                        Panel {
-                            Text("No servers in this group", color = Mut, fontSize = AppType.body)
+
+
+                } else {
+                    Column(Modifier.padding(top = 9.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("INFRASTRUCTURE", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Server management", color = Txt, fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+                                Text("Manage connections and inspect server health.", color = Mut, fontSize = AppType.small)
+                            }
+                            IconBtn(Ic.Plus, "Add server", plain = false, onClick = onAdd)
+                        }
+                    }
+
+                    Panel(Modifier.fillMaxWidth().tap(onIntegrations)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Blue.copy(alpha = 0.13f)),
+                                contentAlignment = Alignment.Center) { Icon24(Ic.Plug, Blue, 20.dp) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Integration center", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                                Text("Connect Allerion with your services and devices.", color = Mut, fontSize = AppType.small)
+                            }
+                            Icon24(Ic.ChevronD, Dim, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                        }
+                    }
+
+                    if (servers.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SummaryStat("Servers", servers.size.toString(), Txt, Modifier.weight(1f))
+                            SummaryStat("Online", online.toString(), Green, Modifier.weight(1f))
+                            SummaryStat("Offline", offline.toString(), if (offline > 0) Err else Txt, Modifier.weight(1f))
+                            SummaryStat("Availability", availability, Txt, Modifier.weight(1.2f))
+                        }
+                    }
+
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                        Text("${visibleServers.size} servers", color = Dim, fontSize = AppType.caption)
+                    }
+
+                    if (servers.isEmpty()) {
+                        Panel(Modifier.staggerIn(2)) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Box(Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(Surf2), contentAlignment = Alignment.Center) {
+                                    Icon24(Ic.Server, Blue, 27.dp)
+                                }
+                                Text("No servers connected", color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Add a server to begin monitoring its health and performance.", color = Mut,
+                                    fontSize = AppType.small, textAlign = TextAlign.Center)
+                                Button(onClick = onAdd, shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) {
+                                    Icon24(Ic.Plus, Color.White, 17.dp); Spacer(Modifier.width(7.dp)); Text("Add a server")
+                                }
+                            }
                         }
                     } else if (wideLayout) {
                         visibleServers.chunked(2).forEachIndexed { rowIndex, pair ->
@@ -503,8 +864,10 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                                 pair.forEachIndexed { columnIndex, entry ->
                                     val (i, sv) = entry
                                     key(keyOf(i, sv)) {
-                                        ServerCard(sv, keyOf(i, sv), expanded == i, { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
-                                            { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) }, Modifier.weight(1f).staggerIn(rowIndex * 2 + columnIndex + 2), FleetPresenceStore.lastSeen(context, sv))
+                                        ServerCard(sv, keyOf(i, sv), expanded == i,
+                                            { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                            { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                            Modifier.weight(1f).staggerIn(rowIndex * 2 + columnIndex + 2), FleetPresenceStore.lastSeen(context, sv))
                                     }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -513,21 +876,19 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                     } else {
                         visibleServers.forEach { (i, sv) ->
                             key(keyOf(i, sv)) {
-                                ServerCard(sv, keyOf(i, sv), expanded == i, { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
-                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) }, Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv))
+                                ServerCard(sv, keyOf(i, sv), expanded == i,
+                                    { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                    Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv))
                             }
                         }
                     }
                 }
-                    }
-                }
-                Spacer(Modifier.height(124.dp))
+                Spacer(Modifier.height(36.dp))
             }
         }
-        if (!serverManagementPage) { /* Add Server is available inside Server Management only. */ }
     }
 }
-
 @Composable
 fun RefreshPanel() {
     val ctx = LocalContext.current
@@ -817,7 +1178,9 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
     // Existing legacy credentials are retained privately for one-time account migration.
     var legacyToken by remember { mutableStateOf(sv?.token?.takeUnless { it.startsWith("bearer:") } ?: "") }
     var sessionToken by remember { mutableStateOf(sv?.token?.takeIf { it.startsWith("bearer:") } ?: "") }
-    var group by remember { mutableStateOf(sv?.group ?: "Ungrouped") }
+    val categories = listOf("Media", "Security", "Front-end", "Back-end", "Productivity", "Others")
+    var category by remember { mutableStateOf(sv?.category?.takeIf { it in categories } ?: "Others") }
+    var categoryExpanded by remember { mutableStateOf(false) }
     var setupRequired by remember { mutableStateOf<Boolean?>(null) }
     var testing by remember { mutableStateOf(false) }
     var test by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -855,7 +1218,20 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
         Panel {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Server name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(group, { group = it }, label = { Text("Group / location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text("SERVER CATEGORY", color = Mut, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(category, color = Txt, fontSize = AppType.body, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("⌄", color = Red, fontSize = 20.sp)
+                        }
+                    }
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                        categories.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false }) }
+                    }
+                }
                 OutlinedTextField(addr, { addr = it; test = null }, label = { Text("Server address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(username, { username = it; test = null }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(password, { password = it; test = null }, label = { Text("Password (12 characters minimum)") }, singleLine = true,
@@ -891,7 +1267,7 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
         Button({
             if (!valid()) test = false to "Invalid server address."
             else if (sessionToken.isBlank() && legacyToken.isBlank()) test = false to "Sign in and test the connection before saving."
-            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, group.trim().ifEmpty { "Ungrouped" }))
+            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, category = category))
         }, Modifier.fillMaxWidth().height(52.dp), enabled = addr.isNotBlank() && (sessionToken.isNotBlank() || legacyToken.isNotBlank()), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Txt)) { Text("Save server", fontWeight = FontWeight.SemiBold) }
         if (sv != null) OutlinedButton(onDelete, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Remove server", color = Err) }

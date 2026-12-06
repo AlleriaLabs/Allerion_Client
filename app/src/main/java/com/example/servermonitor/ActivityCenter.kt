@@ -21,9 +21,74 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private fun eventTime(timestamp: Long): String =
     SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+@Composable
+fun ActivityNotificationsDialog(
+    update: AllerionUpdate?,
+    onDismiss: () -> Unit,
+    onOpenUpdate: () -> Unit
+) {
+    val context = LocalContext.current
+    var revision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(5_000L); revision++ }
+    }
+    val active = remember(revision) { ActiveAlertStore.load(context) }
+    val events = remember(revision) { AlertHistoryStore.load(context, 8) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Notifications", color = Txt, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (update != null) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                        .background(Red.copy(alpha = 0.13f)).padding(12.dp)) {
+                        Text("APP UPDATE AVAILABLE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Allerion ${update.versionName}", color = Txt, fontWeight = FontWeight.Bold)
+                        Text(update.notes, color = Mut, fontSize = AppType.small, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        TextButton(onClick = onOpenUpdate) { Text("View update", color = Red) }
+                    }
+                }
+                Text("ACTIVE ALERTS · ${active.size}", color = Mut, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (active.isEmpty()) Text("No active alerts", color = Green, fontSize = AppType.small)
+                active.take(5).forEach { alert ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(if (alert.severity == "critical") Err else Amber))
+                            Spacer(Modifier.width(8.dp))
+                            Text(alert.server, color = Txt, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(eventTime(alert.timestamp), color = Dim, fontSize = 10.sp)
+                        }
+                        Text(alert.message, color = Mut, fontSize = AppType.small, modifier = Modifier.padding(start = 15.dp))
+                    }
+                }
+                Text("RECENT ACTIVITY", color = Mut, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (events.isEmpty()) Text("No recent activity recorded", color = Dim, fontSize = AppType.small)
+                events.take(5).forEach { event ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.padding(top = 5.dp).size(7.dp).clip(CircleShape).background(
+                            when { event.recovered -> Green; event.severity == "critical" -> Err; else -> Amber }))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(event.server, color = Txt, fontSize = AppType.small, fontWeight = FontWeight.SemiBold)
+                            Text(event.message, color = Mut, fontSize = AppType.caption, maxLines = 2)
+                        }
+                        Text(eventTime(event.timestamp), color = Dim, fontSize = 10.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Red) } },
+        containerColor = Surf2,
+        titleContentColor = Txt,
+        textContentColor = Mut
+    )
+}
 
 @Composable
 fun ActivityCenterScreen(onBack: () -> Unit) {

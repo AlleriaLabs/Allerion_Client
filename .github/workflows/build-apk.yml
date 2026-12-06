@@ -2,7 +2,7 @@ name: Android CI and Release
 
 on:
   pull_request:
-    branches: [main, feature/phase-2-fleet-monitoring]
+    branches: [main, feature/phase-2-fleet-monitoring, redesign/android-phase-2]
   push:
     branches: [main]
     tags: ['v*']
@@ -19,7 +19,7 @@ permissions:
 jobs:
   verify:
     name: Verify debug build
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/redesign/android-phase-2'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

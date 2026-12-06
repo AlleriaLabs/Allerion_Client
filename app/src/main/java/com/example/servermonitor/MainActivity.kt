@@ -53,19 +53,19 @@ import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Allerion "Obsidian Signal" design system: cool graphite, soft white, focused crimson.
-val Bg = Color(0xFF080D14)
-val Line = Color(0xFF1D2B3B)
-val Red = Color(0xFF28D7E5)
-val DeepRed = Color(0xFF6658D3)
-val Txt = Color(0xFFF2F7FC)
-val Mut = Color(0xFFA5B5C7)
-val Track = Color(0xFF243445)
-val Dim = Color(0xFF71869B)
-val Amber = Color(0xFFFFC46B)
-val Green = Color(0xFF54D6B0)
+// Allerion "Prism Daylight" design system: bright, airy surfaces with confident coral, violet and teal accents.
+val Bg = Color(0xFF0B0718)
+val Line = Color(0xFF382A50)
+val Red = Color(0xFFB56CFF) // Purple Space primary accent; retained name for compatibility.
+val DeepRed = Color(0xFF7040D8)
+val Txt = Color(0xFFF5F0FF)
+val Mut = Color(0xFFC2B5D9)
+val Track = Color(0xFF352747)
+val Dim = Color(0xFF9686B2)
+val Amber = Color(0xFFFFBE78)
+val Green = Color(0xFF42D6B0)
 
-data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped")
+data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped", val category: String = "Others")
 data class StatsResult(val json: JSONObject? = null, val error: String? = null)
 
 fun loadServers(p: SharedPreferences): List<Server> = SecureServerStore.load(p)
@@ -166,9 +166,9 @@ class MainActivity : FragmentActivity() {
             CompositionLocalProvider(LocalReduceMotion provides reduce) {
                 MaterialTheme(
                     colorScheme = darkColorScheme(
-                        primary = Red, onPrimary = Color.White,
-                        primaryContainer = DeepRed.copy(alpha = 0.32f), onPrimaryContainer = Txt,
-                        secondary = Blue, onSecondary = Bg, background = Bg, onBackground = Txt,
+                        primary = Red, onPrimary = Color(0xFF160B25),
+                        primaryContainer = DeepRed, onPrimaryContainer = Color.White,
+                        secondary = Blue, onSecondary = Color(0xFF071923), background = Bg, onBackground = Txt,
                         surface = Surf, onSurface = Txt, surfaceVariant = Surf2, onSurfaceVariant = Mut,
                         outline = Line, outlineVariant = Line.copy(alpha = 0.72f), error = Err, onError = Color.White
                     ),
@@ -326,6 +326,7 @@ fun App(p: SharedPreferences) {
     var showLiveUsers by remember { mutableStateOf(false) }
     var showAnalytics by remember { mutableStateOf(false) }
     var showActivity by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
     var showSeerrRequests by remember { mutableStateOf(false) }
     var showServerManagement by remember { mutableStateOf(false) }
     var showAppInfo by remember { mutableStateOf(false) }
@@ -352,13 +353,12 @@ fun App(p: SharedPreferences) {
     }
     val e = edit
     val o = open
-    BackHandler(enabled = e != null || selectedModule != null || o != null || hubSettings || showIntegrations || showUsers || showLiveUsers || showAnalytics || showActivity || showSeerrRequests || showServerManagement || showAppInfo) {
+    BackHandler(enabled = e != null || selectedModule != null || o != null || hubSettings || showIntegrations || showUsers || showLiveUsers || showAnalytics || showSeerrRequests || showServerManagement || showAppInfo) {
         if (e != null) edit = null
         else if (selectedModule != null) selectedModule = null
         else if (o != null) open = null
         else if (showAppInfo) showAppInfo = false
         else if (showServerManagement) showServerManagement = false
-        else if (showActivity) showActivity = false
         else if (showSeerrRequests) showSeerrRequests = false
         else if (showAnalytics) showAnalytics = false
         else if (showLiveUsers) showLiveUsers = false
@@ -386,29 +386,38 @@ fun App(p: SharedPreferences) {
         showUsers -> JfaGoUsersScreen(onBack = { showUsers = false })
         showLiveUsers -> LiveUsersScreen(onBack = { showLiveUsers = false })
         showAnalytics -> if (servers.isNotEmpty()) JellyfinAnalyticsScreen(servers.first(), onBack = { showAnalytics = false }, onSettings = { edit = servers.indexOf(servers.first()) }) else EmptyModuleScreen("Jellyfin Analytics", "No monitoring server is registered yet. Add one in Server Management; the analytics page and Allerion header remain available without a connection.", onBack = { showAnalytics = false }, onSettings = { hubSettings = true })
-        showActivity -> ActivityCenterScreen(onBack = { showActivity = false })
         showSeerrRequests -> SeerrRequestsScreen(onBack = { showSeerrRequests = false })
         showAppInfo -> AppInfoPage(onBack = { showAppInfo = false })
         showServerManagement -> Home(servers, expanded, { expanded = it }, { open = it }, { edit = it },
             { i -> commit(servers.filterIndexed { k, _ -> k != i }); expanded = null }, { edit = -1 }, { hubSettings = true },
             { showIntegrations = true }, { showUsers = true }, { showLiveUsers = true }, { showAnalytics = true }, { showActivity = true }, { showSeerrRequests = true },
-            { showServerManagement = true }, serverManagementPage = true, onBack = { showServerManagement = false },
+            { showServerManagement = true }, serverManagementPage = true, onBack = { showServerManagement = false }, updateAvailable = availableUpdate != null,
             onAbout = { showAppInfo = true })
         else -> Home(servers, expanded, { expanded = it }, { open = it }, { edit = it },
             { i -> commit(servers.filterIndexed { k, _ -> k != i }); expanded = null }, { edit = -1 }, { hubSettings = true },
             { showIntegrations = true }, { showUsers = true }, { showLiveUsers = true }, { showAnalytics = true }, { showActivity = true }, { showSeerrRequests = true },
-            { showServerManagement = true }, serverManagementPage = true, onAbout = { showAppInfo = true })
+            { showServerManagement = true }, serverManagementPage = false, updateAvailable = availableUpdate != null, onAbout = { showAppInfo = true })
     }
-    availableUpdate?.let { update ->
-        AllerionUpdateDialog(update) {
-            UpdateChecker.dismiss(appContext, update.tag)
-            availableUpdate = null
-        }
+    if (showActivity) {
+        ActivityNotificationsDialog(
+            update = availableUpdate,
+            onDismiss = { showActivity = false },
+            onOpenUpdate = { showActivity = false; showUpdateDialog = true }
+        )
+    }
+    if (showUpdateDialog) {
+        availableUpdate?.let { update ->
+            AllerionUpdateDialog(update) {
+                UpdateChecker.dismiss(appContext, update.tag)
+                availableUpdate = null
+                showUpdateDialog = false
+            }
+        } ?: run { showUpdateDialog = false }
     }
 }
 
-val Surf = Color(0xFF121720)
-val Surf2 = Color(0xFF1A2230)
+val Surf = Color(0xFF171027)
+val Surf2 = Color(0xFF211638)
 
 fun JSONObject.str(k: String): String = if (!has(k) || isNull(k)) "" else optString(k)
 fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
