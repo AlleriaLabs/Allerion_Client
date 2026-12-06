@@ -508,19 +508,19 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                             Text("Useful tools, all in one place.", color = Dim, fontSize = AppType.caption)
                         }
                         val cards = listOf(
-                            Triple(Ic.Server, "Server management", "Connections and diagnostics", Blue),
-                            Triple(Ic.Plug, "Integrations", "Connect your services", DeepRed),
-                            Triple(Ic.Activity, "Live activity", "See who's active", Green),
-                            Triple(Ic.Chart, "Analytics", "Understand usage trends", Blue),
-                            Triple(Ic.Heart, "People & access", "Manage accounts", Color(0xFFFF9DAF)),
-                            Triple(Ic.Download, "Media requests", "Requests and availability", Amber)
+                            Triple(Ic.Server to "Server management", "Connections and diagnostics", Blue),
+                            Triple(Ic.Plug to "Integrations", "Connect your services", DeepRed),
+                            Triple(Ic.Activity to "Live activity", "See who's active", Green),
+                            Triple(Ic.Chart to "Analytics", "Understand usage trends", Blue),
+                            Triple(Ic.Heart to "People & access", "Manage accounts", Color(0xFFFF9DAF)),
+                            Triple(Ic.Download to "Media requests", "Requests and availability", Amber)
                         )
                         val actions = listOf(onServerManagement, onIntegrations, onLiveUsers, onAnalytics, onUsers, onSeerrRequests)
                         cards.chunked(2).forEachIndexed { rowIndex, pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 pair.forEachIndexed { columnIndex, item ->
                                     val index = rowIndex * 2 + columnIndex
-                                    HubModuleCard(item.first, item.second, item.third, item.fourth,
+                                    HubModuleCard(item.first.first, item.first.second, item.second, item.third,
                                         Modifier.weight(1f).staggerIn(5 + index), actions[index])
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
