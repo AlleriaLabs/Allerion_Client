@@ -88,7 +88,7 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Status(online)
-                Text(if (loading) "Checking services…" else if (online) "Connected · ${supported.size} modules available" else "Connection unavailable", color = Mut, fontSize = AppType.caption)
+                Text(if (loading) "Checking services…" else if (online) "Server connected" else "Connection unavailable", color = Mut, fontSize = AppType.caption)
             }
             if (loading && stats == null) Panel { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Spacer(Modifier.width(12.dp)); Text("Connecting to ${server.name}", color = Mut, fontSize = AppType.small) } }
             error?.let { Panel { Text("Server connection failed", color = Txt, fontWeight = FontWeight.Bold); Text(it, color = Mut, fontSize = AppType.small); TextButton(onClick = onEdit) { Text("Review connection settings") } } }
