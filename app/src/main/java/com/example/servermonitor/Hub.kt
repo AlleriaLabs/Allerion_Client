@@ -382,48 +382,97 @@ fun ExpandedBody(sv: Server, j: JSONObject?, err: String?, onOpen: () -> Unit, o
 @Composable
 fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onEdit: () -> Unit,
                onDelete: () -> Unit, onStatus: (Int) -> Unit, modifier: Modifier = Modifier, lastSeen: Long? = null) {
-    val r by rememberStats(sv, if (expanded) 3_000L else 10_000L)       // collapsed cards only need status, so they poll slowly
+    val r by rememberStats(sv, 10_000L)
     val j = r.json
     val code = when { j != null && r.error == null -> 1; r.error != null -> 2; else -> 0 }
     LaunchedEffect(statusKey, code, j) { onStatus(code) }
-    val rot by animateFloatAsState(if (expanded) 180f else 0f, tween(260, easing = FastOutSlowInEasing), label = "chevron")
-    var confirm by remember { mutableStateOf(false) }
-    Panel(modifier) {
-        Row(Modifier.fillMaxWidth().tap(onToggle), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Surf2), contentAlignment = Alignment.Center) { Icon24(Ic.Server, Mut, 20.dp) }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(sv.name, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold, color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sv.url.removePrefix("http://").removePrefix("https://"), fontSize = AppType.small, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sv.group.uppercase(), fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = Red, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(lastSeen?.let { FleetPresenceStore.formatAge(it) } ?: "Awaiting first successful check", fontSize = AppType.micro, color = if (FleetPresenceStore.isStale(lastSeen)) Amber else Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                j?.let { stats ->
-                    val metrics = listOfNotNull(
-                        stats.optDouble("cpu", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "CPU ${value.roundToInt()}%" },
-                        stats.optDouble("ram", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "RAM ${value.roundToInt()}%" },
-                        stats.optDouble("temp", Double.NaN).takeIf { value -> !value.isNaN() }?.let { value -> "${value.roundToInt()}°C" }
-                    )
-                    if (metrics.isNotEmpty()) Text(metrics.joinToString("  ·  "), fontSize = AppType.micro, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+    val uptime = j?.optLong("uptime_s")?.takeIf { it >= 0L }?.let { seconds ->
+        val days = seconds / 86_400L
+        val hours = (seconds % 86_400L) / 3_600L
+        val minutes = (seconds % 3_600L) / 60L
+        when {
+            days > 0 -> "${days}d ${hours}h"
+            hours > 0 -> "${hours}h ${minutes}m"
+            else -> "${minutes}m"
+        }
+    } ?: "—"
+    val responseMs = ApiClient.lastRequestDurationMs.takeIf { it >= 0 }?.let { "${it} ms" } ?: "—"
+    val accent = when (code) { 1 -> GreenLight; 2 -> Err; else -> Blue }
+    val shape = RoundedCornerShape(23.dp)
+
+    Box(Modifier.fillMaxWidth().padding(top = 17.dp)) {
+        Box(
+            modifier = modifier.fillMaxWidth().clip(shape)
+                .background(Brush.linearGradient(listOf(Color(0xFF24163E), Surf, Color(0xFF151329))))
+                .border(1.dp, accent.copy(alpha = 0.34f), shape)
+                .tap(onOpen)
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent)),
+                    radius = size.width * 0.60f, center = Offset(size.width * 0.98f, 0f))
+                drawCircle(Color.White.copy(alpha = 0.035f), radius = size.width * 0.23f,
+                    center = Offset(size.width * 0.94f, size.height * 0.85f), style = Stroke(1.dp.toPx()))
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 17.dp, end = 16.dp, top = 31.dp, bottom = 15.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    if (sv.group.isNotBlank()) {
+                        Box(Modifier.clip(CircleShape).background(Red.copy(alpha = 0.14f))
+                            .border(1.dp, Red.copy(alpha = 0.24f), CircleShape)
+                            .padding(horizontal = 11.dp, vertical = 6.dp)) {
+                            Text(sv.group, color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(sv.name, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold,
+                            color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(when (code) {
+                            1 -> "Monitoring connection is healthy"
+                            2 -> "Unable to reach monitoring API"
+                            else -> "Waiting for first response"
+                        }, fontSize = AppType.caption, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    StatusLabel(code)
+                    Spacer(Modifier.width(4.dp))
+                    Icon24(Ic.ChevronD, Mut, 18.dp, Modifier.graphicsLayer { rotationZ = -90f }, "Open server details")
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                        .background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 11.dp, vertical = 9.dp)) {
+                        Text("UPTIME", color = Dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(uptime, color = Txt, fontSize = AppType.body, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                        .background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 11.dp, vertical = 9.dp)) {
+                        Text("API RESPONSE", color = Dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(responseMs, color = accent, fontSize = AppType.body, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (r.error != null) {
+                    Text(r.error ?: "", color = Err, fontSize = AppType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            StatusLabel(code)
-            Spacer(Modifier.width(6.dp))
-            Icon24(Ic.ChevronD, Mut, 20.dp, Modifier.graphicsLayer { rotationZ = rot }, if (expanded) "Collapse" else "Expand")
         }
-        AnimatedVisibility(visible = expanded, enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
-            exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140))) {
-            ExpandedBody(sv, j, r.error, onOpen, onEdit) { confirm = true }
+        Box(
+            Modifier.align(Alignment.TopStart).padding(start = 16.dp).size(54.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Red, DeepRed, Blue)))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(Color.White.copy(alpha = 0.18f), radius = size.minDimension * 0.42f,
+                    center = Offset(size.width * 0.75f, size.height * 0.22f))
+            }
+            Icon24(Ic.Server, Color.White, 27.dp)
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        confirmButton = { TextButton({ confirm = false; onDelete() }) { Text("Delete", color = Err) } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel", color = Mut) } },
-        title = { Text("Delete ${sv.name}?") },
-        text = { Text("This removes the server from ALLERION. The server itself and its recorded history are not affected.") },
-        containerColor = Surf2, titleContentColor = Txt, textContentColor = Mut)
 }
-
 @Composable
 fun AddFab(onClick: () -> Unit, modifier: Modifier) {
     Row(
