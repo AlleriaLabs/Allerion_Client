@@ -145,6 +145,22 @@ private fun AboutInfoButton(onClick: () -> Unit) {
 }
 
 @Composable
+private fun ActivityNotificationButton(activeCount: Int, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(CircleShape).tap(onClick), contentAlignment = Alignment.Center) {
+        Icon24(Ic.Bell, if (activeCount > 0) Red else Mut, 22.dp)
+        if (activeCount > 0) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)
+                .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                .clip(CircleShape).background(Err).border(1.5.dp, Bg, CircleShape)
+                .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text(if (activeCount > 9) "9+" else activeCount.toString(),
+                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 fun SummaryStat(label: String, value: String, color: Color, modifier: Modifier) {
     val shape = RoundedCornerShape(19.dp)
     Box(modifier.clip(shape)
@@ -625,7 +641,18 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
             HubHeader(
                 onSettings = onSettings,
                 onBack = if (serverManagementPage) onBack else null,
-                trailing = { if (!serverManagementPage) AboutInfoButton(onAbout) },
+                trailing = {
+                    if (!serverManagementPage) {
+                        val activeCount = remember { mutableIntStateOf(0) }
+                        LaunchedEffect(Unit) {
+                            while (true) {
+                                activeCount.intValue = ActiveAlertStore.load(context).size
+                                delay(5_000L)
+                            }
+                        }
+                        ActivityNotificationButton(activeCount.intValue, onActivity)
+                    }
+                },
                 showSettings = true
             )
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
@@ -703,33 +730,7 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                         }
                     }
 
-                    HomeActivityAlerts(onOpen = onActivity, modifier = Modifier.padding(top = 2.dp).staggerIn(4))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Explore Allerion", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
-                            Text("Useful tools, all in one place.", color = Dim, fontSize = AppType.caption)
-                        }
-                        // Only show tools that are universal to every monitored server.
-                        // OS- and application-specific modules belong in the selected server workspace,
-                        // where the server's advertised capabilities determine what is available.
-                        val cards = listOf(
-                            Triple(Ic.Server to "Server management", "Connections and diagnostics", Blue),
-                            Triple(Ic.Plug to "Integrations", "View configured Allerion integrations", DeepRed),
-                            Triple(Ic.Activity to "Activity & alerts", "Review events and system notifications", Green)
-                        )
-                        val actions = listOf(onServerManagement, onIntegrations, onActivity)
-                        cards.chunked(2).forEachIndexed { rowIndex, pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                pair.forEachIndexed { columnIndex, item ->
-                                    val index = rowIndex * 2 + columnIndex
-                                    HubModuleCard(item.first.first, item.first.second, item.second, item.third,
-                                        Modifier.weight(1f).staggerIn(5 + index), actions[index])
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
                 } else {
                     Column(Modifier.padding(top = 9.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("INFRASTRUCTURE", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
