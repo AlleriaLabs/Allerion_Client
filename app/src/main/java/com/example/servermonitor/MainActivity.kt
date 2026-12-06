@@ -54,16 +54,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Allerion "Prism Daylight" design system: bright, airy surfaces with confident coral, violet and teal accents.
-val Bg = Color(0xFFF4F6FC)
-val Line = Color(0xFFE2E7F1)
-val Red = Color(0xFFFF5D78) // Brand primary; retained name for existing component compatibility.
-val DeepRed = Color(0xFF7357E8)
-val Txt = Color(0xFF172033)
-val Mut = Color(0xFF536078)
-val Track = Color(0xFFE7EAF3)
-val Dim = Color(0xFF7C879B)
-val Amber = Color(0xFFFFA94D)
-val Green = Color(0xFF159B78)
+val Bg = Color(0xFF0B0718)
+val Line = Color(0xFF382A50)
+val Red = Color(0xFFB56CFF) // Purple Space primary accent; retained name for compatibility.
+val DeepRed = Color(0xFF7040D8)
+val Txt = Color(0xFFF5F0FF)
+val Mut = Color(0xFFC2B5D9)
+val Track = Color(0xFF352747)
+val Dim = Color(0xFF9686B2)
+val Amber = Color(0xFFFFBE78)
+val Green = Color(0xFF42D6B0)
 
 data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped")
 data class StatsResult(val json: JSONObject? = null, val error: String? = null)
@@ -165,10 +165,10 @@ class MainActivity : FragmentActivity() {
             var showSplash by rememberSaveable { mutableStateOf(true) }
             CompositionLocalProvider(LocalReduceMotion provides reduce) {
                 MaterialTheme(
-                    colorScheme = lightColorScheme(
-                        primary = Red, onPrimary = Color.White,
-                        primaryContainer = DeepRed.copy(alpha = 0.32f), onPrimaryContainer = Txt,
-                        secondary = Blue, onSecondary = Bg, background = Bg, onBackground = Txt,
+                    colorScheme = darkColorScheme(
+                        primary = Red, onPrimary = Color(0xFF160B25),
+                        primaryContainer = DeepRed, onPrimaryContainer = Color.White,
+                        secondary = Blue, onSecondary = Color(0xFF071923), background = Bg, onBackground = Txt,
                         surface = Surf, onSurface = Txt, surfaceVariant = Surf2, onSurfaceVariant = Mut,
                         outline = Line, outlineVariant = Line.copy(alpha = 0.72f), error = Err, onError = Color.White
                     ),
@@ -407,8 +407,8 @@ fun App(p: SharedPreferences) {
     }
 }
 
-val Surf = Color(0xFFFFFFFF)
-val Surf2 = Color(0xFFEDF0FA)
+val Surf = Color(0xFF171027)
+val Surf2 = Color(0xFF211638)
 
 fun JSONObject.str(k: String): String = if (!has(k) || isNull(k)) "" else optString(k)
 fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
