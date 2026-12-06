@@ -65,7 +65,7 @@ val Dim = Color(0xFF9686B2)
 val Amber = Color(0xFFFFBE78)
 val Green = Color(0xFF42D6B0)
 
-data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped")
+data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped", val category: String = "Others")
 data class StatsResult(val json: JSONObject? = null, val error: String? = null)
 
 fun loadServers(p: SharedPreferences): List<Server> = SecureServerStore.load(p)
