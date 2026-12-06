@@ -13,6 +13,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -345,20 +350,52 @@ fun AddFab(onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
+private fun ModuleTileArtwork(accent: Color, modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "tile-art")
+    val drift by motion.animateFloat(
+        initialValue = -10f, targetValue = 10f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "tile-drift"
+    )
+    Canvas(modifier) {
+        val cx = size.width * 0.70f + drift
+        val cy = size.height * 0.34f
+        val radius = size.minDimension * 0.24f
+        drawCircle(accent.copy(alpha = 0.10f), radius * 2.3f, Offset(cx, cy))
+        drawCircle(accent.copy(alpha = 0.20f), radius, Offset(cx, cy), style = Stroke(width = 1.2.dp.toPx()))
+        drawCircle(accent.copy(alpha = 0.34f), radius * 0.58f, Offset(cx, cy), style = Stroke(width = 1.dp.toPx()))
+        drawCircle(accent.copy(alpha = 0.72f), 3.dp.toPx(), Offset(cx + radius * 0.72f, cy - radius * 0.68f))
+        drawCircle(accent.copy(alpha = 0.52f), 2.dp.toPx(), Offset(cx - radius * 0.82f, cy + radius * 0.50f))
+        drawLine(accent.copy(alpha = 0.20f), Offset(cx - radius * 1.65f, cy + radius * 1.25f),
+            Offset(cx - radius * 0.82f, cy + radius * 0.50f), 1.dp.toPx())
+    }
+}
+
+@Composable
 fun HubModuleCard(icon: Ic, title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit, live: Boolean = false) {
-    Panel(modifier = modifier.heightIn(min = 124.dp).tap(onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.20f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                Icon24(icon, accent, 19.dp)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier.heightIn(min = 148.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), Surf, Surf2)))
+            .border(1.dp, accent.copy(alpha = 0.28f), shape).tap(onClick)
+    ) {
+        ModuleTileArtwork(accent, Modifier.fillMaxWidth().height(112.dp).align(Alignment.TopEnd))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.05f)))))
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(43.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.10f))))
+                    .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                    Icon24(icon, accent, 21.dp)
+                }
+                Spacer(Modifier.weight(1f))
+                if (live) PulseDot(accent, true, 7.dp)
+                else Icon24(Ic.ChevronD, accent.copy(alpha = 0.85f), 16.dp, Modifier.graphicsLayer { rotationZ = -90f })
             }
-            Spacer(Modifier.weight(1f))
-            if (live) PulseDot(accent, true, 7.dp)
-            else Icon24(Ic.ChevronD, Dim, 16.dp, Modifier.graphicsLayer { rotationZ = -90f })
+            Spacer(Modifier.height(16.dp))
+            Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Mut, fontSize = AppType.caption, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Mut, fontSize = AppType.caption, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
