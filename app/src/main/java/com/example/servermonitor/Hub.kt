@@ -602,7 +602,7 @@ private fun HomeActivityAlerts(onOpen: () -> Unit, modifier: Modifier = Modifier
 fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen: (Int) -> Unit, onEdit: (Int) -> Unit,
          onDelete: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onIntegrations: () -> Unit, onUsers: () -> Unit,
          onLiveUsers: () -> Unit, onAnalytics: () -> Unit, onActivity: () -> Unit, onSeerrRequests: () -> Unit,
-         onServerManagement: () -> Unit, serverManagementPage: Boolean = false, onBack: () -> Unit = {},
+         onServerManagement: () -> Unit, serverManagementPage: Boolean = false, onBack: () -> Unit = {}, updateAvailable: Boolean = false,
          onAbout: () -> Unit = {}) {
     val context = LocalContext.current
     val status = remember { mutableStateMapOf<String, Int>() }
@@ -699,7 +699,7 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                                 delay(5_000L)
                             }
                         }
-                        ActivityNotificationButton(activeCount.intValue, onActivity)
+                        ActivityNotificationButton(activeCount.intValue + if (updateAvailable) 1 else 0, onActivity)
                     }
                 },
                 showSettings = true
