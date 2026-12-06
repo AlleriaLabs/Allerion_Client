@@ -399,13 +399,13 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
     } ?: "—"
     val responseMs = ApiClient.lastRequestDurationMs.takeIf { it >= 0 }?.let { "${it} ms" } ?: "—"
     val accent = when (code) { 1 -> GreenLight; 2 -> Err; else -> Blue }
-    val groupKey = sv.group.trim().lowercase()
+    val groupKey = sv.category.trim().lowercase()
     val groupAccent = when {
-        "web" in groupKey || "frontend" in groupKey -> Color(0xFF5EDBFF)
-        "api" in groupKey || "service" in groupKey -> Color(0xFFB56CFF)
-        "database" in groupKey || "db" in groupKey || "storage" in groupKey -> Color(0xFFFFBE78)
-        "network" in groupKey || "gateway" in groupKey -> Color(0xFF42D6B0)
-        "dev" in groupKey || "test" in groupKey -> Color(0xFFFF82B2)
+        groupKey == "media" -> Color(0xFF5EDBFF)
+        groupKey == "front-end" -> Color(0xFFB56CFF)
+        groupKey == "back-end" -> Color(0xFFFFBE78)
+        groupKey == "productivity" -> Color(0xFF42D6B0)
+        groupKey == "security" -> Color(0xFFFF82B2)
         else -> DeepRed
     }
     val shape = RoundedCornerShape(23.dp)
@@ -426,7 +426,7 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
                 // Group identity is expressed as a subtle oversized background motif,
                 // rather than a separate floating server icon.
                 when {
-                    "database" in groupKey || "db" in groupKey || "storage" in groupKey -> {
+                    groupKey == "media" -> {
                         for (i in 0..2) {
                             val y = cy + i * 19.dp.toPx()
                             drawOval(motif, topLeft = Offset(cx - 43.dp.toPx(), y),
@@ -437,19 +437,19 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
                                 Offset(cx + 43.dp.toPx(), y + 19.dp.toPx()), 2.dp.toPx())
                         }
                     }
-                    "network" in groupKey || "gateway" in groupKey -> {
+                    groupKey == "security" -> {
                         val nodes = listOf(Offset(cx, cy), Offset(cx - 48.dp.toPx(), cy + 34.dp.toPx()),
                             Offset(cx + 48.dp.toPx(), cy + 34.dp.toPx()), Offset(cx, cy + 68.dp.toPx()))
                         listOf(1, 2, 3).forEach { drawLine(motif, nodes[0], nodes[it], 2.dp.toPx()) }
                         nodes.forEach { drawCircle(motif, 7.dp.toPx(), it) }
                     }
-                    "web" in groupKey || "frontend" in groupKey -> {
+                    groupKey == "front-end" -> {
                         for (i in 1..3) drawCircle(motif, i * 24.dp.toPx(), Offset(cx, cy),
                             style = Stroke(2.dp.toPx()))
                         drawLine(motif, Offset(cx - 72.dp.toPx(), cy), Offset(cx + 72.dp.toPx(), cy), 2.dp.toPx())
                         drawLine(motif, Offset(cx, cy - 72.dp.toPx()), Offset(cx, cy + 72.dp.toPx()), 2.dp.toPx())
                     }
-                    "api" in groupKey || "service" in groupKey -> {
+                    groupKey == "back-end" -> {
                         val left = cx - 37.dp.toPx()
                         val right = cx + 37.dp.toPx()
                         drawLine(motif, Offset(left + 15.dp.toPx(), cy - 25.dp.toPx()), Offset(left, cy), 3.dp.toPx())
@@ -1218,6 +1218,9 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
     var legacyToken by remember { mutableStateOf(sv?.token?.takeUnless { it.startsWith("bearer:") } ?: "") }
     var sessionToken by remember { mutableStateOf(sv?.token?.takeIf { it.startsWith("bearer:") } ?: "") }
     var group by remember { mutableStateOf(sv?.group ?: "Ungrouped") }
+    val categories = listOf("Media", "Security", "Front-end", "Back-end", "Productivity", "Others")
+    var category by remember { mutableStateOf(sv?.category?.takeIf { it in categories } ?: "Others") }
+    var categoryExpanded by remember { mutableStateOf(false) }
     var setupRequired by remember { mutableStateOf<Boolean?>(null) }
     var testing by remember { mutableStateOf(false) }
     var test by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -1256,6 +1259,20 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Server name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(group, { group = it }, label = { Text("Group / location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text("SERVER CATEGORY", color = Mut, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(category, color = Txt, fontSize = AppType.body, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("⌄", color = Red, fontSize = 20.sp)
+                        }
+                    }
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                        categories.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false }) }
+                    }
+                }
                 OutlinedTextField(addr, { addr = it; test = null }, label = { Text("Server address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(username, { username = it; test = null }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(password, { password = it; test = null }, label = { Text("Password (12 characters minimum)") }, singleLine = true,
@@ -1291,7 +1308,7 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
         Button({
             if (!valid()) test = false to "Invalid server address."
             else if (sessionToken.isBlank() && legacyToken.isBlank()) test = false to "Sign in and test the connection before saving."
-            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, group.trim().ifEmpty { "Ungrouped" }))
+            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, group.trim().ifEmpty { "Ungrouped" }, category))
         }, Modifier.fillMaxWidth().height(52.dp), enabled = addr.isNotBlank() && (sessionToken.isNotBlank() || legacyToken.isNotBlank()), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Txt)) { Text("Save server", fontWeight = FontWeight.SemiBold) }
         if (sv != null) OutlinedButton(onDelete, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Remove server", color = Err) }
