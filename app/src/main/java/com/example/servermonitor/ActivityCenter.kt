@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private fun eventTime(timestamp: Long): String =
     SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(timestamp))
@@ -48,7 +49,7 @@ fun ActivityNotificationsDialog(
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
                         .background(Red.copy(alpha = 0.13f)).padding(12.dp)) {
                         Text("APP UPDATE AVAILABLE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Allerion ${update.version}", color = Txt, fontWeight = FontWeight.Bold)
+                        Text("Allerion ${update.versionName}", color = Txt, fontWeight = FontWeight.Bold)
                         Text(update.notes, color = Mut, fontSize = AppType.small, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         TextButton(onClick = onOpenUpdate) { Text("View update", color = Red) }
                     }
