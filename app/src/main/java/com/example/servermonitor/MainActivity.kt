@@ -53,17 +53,17 @@ import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Allerion "Midnight Aurora" design system: midnight indigo, luminous violet and warm coral alerts.
-val Bg = Color(0xFF0B0A14)
-val Line = Color(0xFF2A2540)
-val Red = Color(0xFFB69CFF) // Brand primary; retained name for existing component compatibility.
-val DeepRed = Color(0xFF7655D6)
-val Txt = Color(0xFFF5F1FF)
-val Mut = Color(0xFFB9B2CB)
-val Track = Color(0xFF332D49)
-val Dim = Color(0xFF9189A8)
-val Amber = Color(0xFFFFC47D)
-val Green = Color(0xFF68DDB6)
+// Allerion "Prism Daylight" design system: bright, airy surfaces with confident coral, violet and teal accents.
+val Bg = Color(0xFFF4F6FC)
+val Line = Color(0xFFE2E7F1)
+val Red = Color(0xFFFF5D78) // Brand primary; retained name for existing component compatibility.
+val DeepRed = Color(0xFF7357E8)
+val Txt = Color(0xFF172033)
+val Mut = Color(0xFF536078)
+val Track = Color(0xFFE7EAF3)
+val Dim = Color(0xFF7C879B)
+val Amber = Color(0xFFFFA94D)
+val Green = Color(0xFF159B78)
 
 data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped")
 data class StatsResult(val json: JSONObject? = null, val error: String? = null)
@@ -165,7 +165,7 @@ class MainActivity : FragmentActivity() {
             var showSplash by rememberSaveable { mutableStateOf(true) }
             CompositionLocalProvider(LocalReduceMotion provides reduce) {
                 MaterialTheme(
-                    colorScheme = darkColorScheme(
+                    colorScheme = lightColorScheme(
                         primary = Red, onPrimary = Color.White,
                         primaryContainer = DeepRed.copy(alpha = 0.32f), onPrimaryContainer = Txt,
                         secondary = Blue, onSecondary = Bg, background = Bg, onBackground = Txt,
@@ -407,8 +407,8 @@ fun App(p: SharedPreferences) {
     }
 }
 
-val Surf = Color(0xFF171426)
-val Surf2 = Color(0xFF211D35)
+val Surf = Color(0xFFFFFFFF)
+val Surf2 = Color(0xFFEDF0FA)
 
 fun JSONObject.str(k: String): String = if (!has(k) || isNull(k)) "" else optString(k)
 fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
