@@ -146,11 +146,83 @@ private fun AboutInfoButton(onClick: () -> Unit) {
 
 @Composable
 fun SummaryStat(label: String, value: String, color: Color, modifier: Modifier) {
-    val shape = RoundedCornerShape(17.dp)
-    Box(modifier.clip(shape).background(Surf).border(1.dp, Line.copy(alpha = 0.82f), shape)) {
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 13.dp)) {
-            Text(value, fontSize = AppType.title, fontWeight = FontWeight.ExtraBold, color = color, maxLines = 1)
-            Text(label, fontSize = AppType.caption, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val shape = RoundedCornerShape(19.dp)
+    Box(modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(color.copy(alpha = 0.15f), Surf2, Surf)))
+        .border(1.dp, color.copy(alpha = 0.24f), shape)) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent)),
+                radius = size.minDimension * 0.78f, center = Offset(size.width, 0f))
+        }
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Text(value, fontSize = AppType.title, fontWeight = FontWeight.ExtraBold, color = Txt, maxLines = 1)
+            Text(label, fontSize = AppType.caption, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun FleetHeroCard(
+    online: Int, offline: Int, checking: Int, total: Int,
+    title: String, subtitle: String, modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(27.dp)
+    val resolved = online + offline
+    val progress = if (resolved == 0) 0 else (online * 100 / resolved)
+    val accent = when {
+        offline > 0 -> Amber
+        checking > 0 || total == 0 -> Blue
+        else -> GreenLight
+    }
+    Box(modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xFF28164A), Color(0xFF19132F), Color(0xFF111B31))))
+        .border(1.dp, Red.copy(alpha = 0.40f), shape)) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(Red.copy(alpha = 0.22f), Color.Transparent)),
+                radius = size.width * 0.78f, center = Offset(size.width * 0.98f, size.height * 0.04f))
+            drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.18f), Color.Transparent)),
+                radius = size.width * 0.66f, center = Offset(size.width * 0.04f, size.height * 1.05f))
+            val orbit = size.width * 0.31f
+            drawCircle(Color.White.copy(alpha = 0.045f), radius = orbit, center = Offset(size.width * 0.88f, size.height * 0.25f),
+                style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.035f), radius = orbit * 0.72f, center = Offset(size.width * 0.88f, size.height * 0.25f),
+                style = Stroke(width = 1.dp.toPx()))
+        }
+        Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("FLEET COMMAND", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("System health", color = Txt, fontSize = AppType.title, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+                    .border(1.dp, accent.copy(alpha = 0.30f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(when {
+                        total == 0 -> "NO SERVERS"
+                        offline > 0 -> "$offline DOWN"
+                        checking > 0 -> "CHECKING"
+                        else -> "ALL ONLINE"
+                    }, color = accent, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(if (resolved == 0) "—" else "$progress%", color = Txt, fontSize = 43.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.8).sp)
+                    Text(title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                    Text(subtitle, color = Mut, fontSize = AppType.small, lineHeight = 18.sp)
+                }
+                Box(Modifier.padding(start = 8.dp)) {
+                    FleetHealthRing(online, offline, checking, total)
+                }
+            }
+            if (total > 0) {
+                FleetDistributionBar(online, offline, checking, total)
+            } else {
+                Text("Connect a server to activate live fleet monitoring.", color = Mut, fontSize = AppType.small)
+            }
         }
     }
 }
@@ -532,6 +604,19 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Brush.radialGradient(listOf(Red.copy(alpha = 0.11f), Color.Transparent)),
+                radius = size.width * 0.92f, center = Offset(size.width * 1.03f, size.height * 0.03f))
+            drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.09f), Color.Transparent)),
+                radius = size.width * 0.78f, center = Offset(-size.width * 0.12f, size.height * 0.56f))
+            val stars = listOf(Offset(0.13f,0.10f), Offset(0.82f,0.18f), Offset(0.68f,0.43f),
+                Offset(0.91f,0.67f), Offset(0.18f,0.82f), Offset(0.48f,0.93f))
+            stars.forEachIndexed { i, p ->
+                drawCircle(Color.White.copy(alpha = if (i % 2 == 0) 0.25f else 0.13f),
+                    radius = if (i % 3 == 0) 1.7.dp.toPx() else 1.dp.toPx(),
+                    center = Offset(size.width * p.x, size.height * p.y))
+            }
+        }
         val wideLayout = maxWidth >= 720.dp
         Column(
             Modifier.widthIn(max = 1100.dp).fillMaxHeight().fillMaxWidth()
@@ -551,22 +636,15 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                         Text("A clear picture of what's happening across your systems.", color = Mut, fontSize = AppType.small)
                     }
 
-                    Panel(Modifier.fillMaxWidth().staggerIn(0)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FleetHealthRing(online, offline, codes.count { it == 0 }, servers.size)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("SYSTEM HEALTH", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
-                                Text(healthTitle, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
-                                Text(healthSubtitle, color = Mut, fontSize = AppType.small, lineHeight = 18.sp)
-                                if (servers.isNotEmpty()) StatusLabel(if (offline > 0) 2 else if (checking) 0 else 1)
-                            }
-                        }
-                        if (servers.isNotEmpty()) {
-                            Spacer(Modifier.height(15.dp))
-                            FleetDistributionBar(online, offline, codes.count { it == 0 }, servers.size)
-                        }
-                    }
+                    FleetHeroCard(
+                        online = online,
+                        offline = offline,
+                        checking = codes.count { it == 0 },
+                        total = servers.size,
+                        title = healthTitle,
+                        subtitle = healthSubtitle,
+                        modifier = Modifier.fillMaxWidth().staggerIn(0)
+                    )
 
                     Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SummaryStat("Servers", servers.size.toString(), Txt, Modifier.weight(1f))
