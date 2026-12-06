@@ -108,8 +108,10 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
                 }
             }
             if (!loading && online) {
-                if (discoveredServices.isNotEmpty()) {
-                    Text("DISCOVERED SERVICES", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("CONFIGURED SERVICES", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                if (discoveredServices.isEmpty()) {
+                    Panel { Text("No configured services discovered on this server.", color = Mut, fontSize = AppType.small) }
+                } else {
                     discoveredServices.forEachIndexed { index, service ->
                         Panel(Modifier.staggerIn(index)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
