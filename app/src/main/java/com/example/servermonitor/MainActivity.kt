@@ -53,17 +53,17 @@ import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Allerion "Obsidian Signal" design system: cool graphite, soft white, focused crimson.
-val Bg = Color(0xFF080D14)
-val Line = Color(0xFF1D2B3B)
-val Red = Color(0xFF28D7E5)
-val DeepRed = Color(0xFF6658D3)
-val Txt = Color(0xFFF2F7FC)
-val Mut = Color(0xFFA5B5C7)
-val Track = Color(0xFF243445)
-val Dim = Color(0xFF71869B)
-val Amber = Color(0xFFFFC46B)
-val Green = Color(0xFF54D6B0)
+// Allerion "Midnight Aurora" design system: midnight indigo, luminous violet and warm coral alerts.
+val Bg = Color(0xFF0B0A14)
+val Line = Color(0xFF2A2540)
+val Red = Color(0xFFB69CFF) // Brand primary; retained name for existing component compatibility.
+val DeepRed = Color(0xFF7655D6)
+val Txt = Color(0xFFF5F1FF)
+val Mut = Color(0xFFB9B2CB)
+val Track = Color(0xFF332D49)
+val Dim = Color(0xFF9189A8)
+val Amber = Color(0xFFFFC47D)
+val Green = Color(0xFF68DDB6)
 
 data class Server(val name: String, val url: String, val token: String, val group: String = "Ungrouped")
 data class StatsResult(val json: JSONObject? = null, val error: String? = null)
@@ -397,7 +397,7 @@ fun App(p: SharedPreferences) {
         else -> Home(servers, expanded, { expanded = it }, { open = it }, { edit = it },
             { i -> commit(servers.filterIndexed { k, _ -> k != i }); expanded = null }, { edit = -1 }, { hubSettings = true },
             { showIntegrations = true }, { showUsers = true }, { showLiveUsers = true }, { showAnalytics = true }, { showActivity = true }, { showSeerrRequests = true },
-            { showServerManagement = true }, serverManagementPage = true, onAbout = { showAppInfo = true })
+            { showServerManagement = true }, serverManagementPage = false, onAbout = { showAppInfo = true })
     }
     availableUpdate?.let { update ->
         AllerionUpdateDialog(update) {
