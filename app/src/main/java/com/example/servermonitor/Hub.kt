@@ -352,9 +352,11 @@ fun AddFab(onClick: () -> Unit, modifier: Modifier) {
 
 @Composable
 private fun ModuleTileArtwork(accent: Color, modifier: Modifier = Modifier) {
+    val reduceMotion = LocalReduceMotion.current
     val motion = rememberInfiniteTransition(label = "tile-art")
     val drift by motion.animateFloat(
-        initialValue = -10f, targetValue = 10f,
+        initialValue = if (reduceMotion) 0f else -10f,
+        targetValue = if (reduceMotion) 0f else 10f,
         animationSpec = infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "tile-drift"
     )
