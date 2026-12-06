@@ -37,8 +37,8 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 val Err = Color(0xFFF04452)
-val Blue = Color(0xFF91B6FF)
-val GreenLight = Color(0xFFB1F0D5)
+val Blue = Color(0xFF477BEE)
+val GreenLight = Color(0xFF35B995)
 
 // Shared type scale tuned for compact mobile cards and readable supporting text.
 object AppType {
@@ -132,15 +132,15 @@ fun AnimatedSurfaceBackdrop(accent: Color = Red, modifier: Modifier = Modifier) 
         val p = if (reduceMotion) 0.42f else phase
         val w = size.width
         val h = size.height
-        drawRect(Brush.linearGradient(listOf(Color(0xFF1C1830), Color(0xFF141225), Color(0xFF100F1D)),
+        drawRect(Brush.linearGradient(listOf(Color(0xFFFFF0F3), Color(0xFFF0EDFF), Color(0xFFEAF4FF)),
             start = Offset(0f, 0f), end = Offset(w, h)))
         val glowCenter = Offset(w * (0.82f - 0.12f * p), h * (0.12f + 0.12f * p))
         val glowRadius = maxOf(w, h) * 0.78f
-        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.13f), accent.copy(alpha = 0.035f), Color.Transparent),
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), accent.copy(alpha = 0.07f), Color.Transparent),
             center = glowCenter, radius = glowRadius), glowRadius, glowCenter)
         val coolCenter = Offset(w * (0.08f + 0.10f * p), h * 0.92f)
         val coolRadius = maxOf(w, h) * 0.62f
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF91B6FF).copy(alpha = 0.055f), Color.Transparent),
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF477BEE).copy(alpha = 0.11f), Color.Transparent),
             center = coolCenter, radius = coolRadius), coolRadius, coolCenter)
         if (!reduceMotion) {
             val x = w * (0.12f + 0.76f * phase)
