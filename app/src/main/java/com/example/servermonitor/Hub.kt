@@ -399,44 +399,96 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
     } ?: "—"
     val responseMs = ApiClient.lastRequestDurationMs.takeIf { it >= 0 }?.let { "${it} ms" } ?: "—"
     val accent = when (code) { 1 -> GreenLight; 2 -> Err; else -> Blue }
+    val groupKey = sv.group.trim().lowercase()
+    val groupAccent = when {
+        "web" in groupKey || "frontend" in groupKey -> Color(0xFF5EDBFF)
+        "api" in groupKey || "service" in groupKey -> Color(0xFFB56CFF)
+        "database" in groupKey || "db" in groupKey || "storage" in groupKey -> Color(0xFFFFBE78)
+        "network" in groupKey || "gateway" in groupKey -> Color(0xFF42D6B0)
+        "dev" in groupKey || "test" in groupKey -> Color(0xFFFF82B2)
+        else -> DeepRed
+    }
     val shape = RoundedCornerShape(23.dp)
 
-    Box(Modifier.fillMaxWidth().padding(top = 17.dp)) {
+    Box(modifier.fillMaxWidth()) {
         Box(
-            modifier = modifier.fillMaxWidth().clip(shape)
-                .background(Brush.linearGradient(listOf(Color(0xFF24163E), Surf, Color(0xFF151329))))
-                .border(1.dp, accent.copy(alpha = 0.34f), shape)
+            modifier = Modifier.fillMaxWidth().clip(shape)
+                .background(Brush.linearGradient(listOf(
+                    groupAccent.copy(alpha = 0.22f), Color(0xFF1B1430), Color(0xFF111326)
+                )))
+                .border(1.dp, groupAccent.copy(alpha = 0.30f), shape)
                 .tap(onOpen)
         ) {
             Canvas(Modifier.matchParentSize()) {
-                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent)),
-                    radius = size.width * 0.60f, center = Offset(size.width * 0.98f, 0f))
-                drawCircle(Color.White.copy(alpha = 0.035f), radius = size.width * 0.23f,
-                    center = Offset(size.width * 0.94f, size.height * 0.85f), style = Stroke(1.dp.toPx()))
+                val cx = size.width * 0.91f
+                val cy = size.height * 0.23f
+                val motif = groupAccent.copy(alpha = 0.14f)
+                // Group identity is expressed as a subtle oversized background motif,
+                // rather than a separate floating server icon.
+                when {
+                    "database" in groupKey || "db" in groupKey || "storage" in groupKey -> {
+                        for (i in 0..2) {
+                            val y = cy + i * 19.dp.toPx()
+                            drawOval(motif, topLeft = Offset(cx - 43.dp.toPx(), y),
+                                size = Size(86.dp.toPx(), 25.dp.toPx()), style = Stroke(2.dp.toPx()))
+                            drawLine(motif, Offset(cx - 43.dp.toPx(), y + 12.dp.toPx()),
+                                Offset(cx - 43.dp.toPx(), y + 19.dp.toPx()), 2.dp.toPx())
+                            drawLine(motif, Offset(cx + 43.dp.toPx(), y + 12.dp.toPx()),
+                                Offset(cx + 43.dp.toPx(), y + 19.dp.toPx()), 2.dp.toPx())
+                        }
+                    }
+                    "network" in groupKey || "gateway" in groupKey -> {
+                        val nodes = listOf(Offset(cx, cy), Offset(cx - 48.dp.toPx(), cy + 34.dp.toPx()),
+                            Offset(cx + 48.dp.toPx(), cy + 34.dp.toPx()), Offset(cx, cy + 68.dp.toPx()))
+                        listOf(1, 2, 3).forEach { drawLine(motif, nodes[0], nodes[it], 2.dp.toPx()) }
+                        nodes.forEach { drawCircle(motif, 7.dp.toPx(), it) }
+                    }
+                    "web" in groupKey || "frontend" in groupKey -> {
+                        for (i in 1..3) drawCircle(motif, i * 24.dp.toPx(), Offset(cx, cy),
+                            style = Stroke(2.dp.toPx()))
+                        drawLine(motif, Offset(cx - 72.dp.toPx(), cy), Offset(cx + 72.dp.toPx(), cy), 2.dp.toPx())
+                        drawLine(motif, Offset(cx, cy - 72.dp.toPx()), Offset(cx, cy + 72.dp.toPx()), 2.dp.toPx())
+                    }
+                    "api" in groupKey || "service" in groupKey -> {
+                        val left = cx - 37.dp.toPx()
+                        val right = cx + 37.dp.toPx()
+                        drawLine(motif, Offset(left + 15.dp.toPx(), cy - 25.dp.toPx()), Offset(left, cy), 3.dp.toPx())
+                        drawLine(motif, Offset(left, cy), Offset(left + 15.dp.toPx(), cy + 25.dp.toPx()), 3.dp.toPx())
+                        drawLine(motif, Offset(right - 15.dp.toPx(), cy - 25.dp.toPx()), Offset(right, cy), 3.dp.toPx())
+                        drawLine(motif, Offset(right, cy), Offset(right - 15.dp.toPx(), cy + 25.dp.toPx()), 3.dp.toPx())
+                        drawLine(motif, Offset(cx - 8.dp.toPx(), cy + 28.dp.toPx()), Offset(cx + 8.dp.toPx(), cy - 28.dp.toPx()), 3.dp.toPx())
+                    }
+                    else -> {
+                        drawCircle(motif, 72.dp.toPx(), Offset(cx, cy), style = Stroke(2.dp.toPx()))
+                        drawCircle(motif, 49.dp.toPx(), Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
+                        drawCircle(motif, 5.dp.toPx(), Offset(cx + 50.dp.toPx(), cy - 25.dp.toPx()))
+                    }
+                }
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent)),
+                    radius = size.width * 0.48f, center = Offset(size.width, 0f))
             }
-            Column(Modifier.fillMaxWidth().padding(start = 17.dp, end = 16.dp, top = 31.dp, bottom = 15.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
+                    Text(sv.name, modifier = Modifier.weight(1f), fontSize = AppType.bodyStrong,
+                        fontWeight = FontWeight.Bold, color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (sv.group.isNotBlank()) {
-                        Box(Modifier.clip(CircleShape).background(Red.copy(alpha = 0.14f))
-                            .border(1.dp, Red.copy(alpha = 0.24f), CircleShape)
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.clip(CircleShape).background(groupAccent.copy(alpha = 0.16f))
+                            .border(1.dp, groupAccent.copy(alpha = 0.32f), CircleShape)
                             .padding(horizontal = 11.dp, vertical = 6.dp)) {
-                            Text(sv.group, color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
+                            Text(sv.group, color = groupAccent, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(sv.name, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold,
-                            color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(when (code) {
-                            1 -> "Monitoring connection is healthy"
-                            2 -> "Unable to reach monitoring API"
-                            else -> "Waiting for first response"
-                        }, fontSize = AppType.caption, color = Mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text(when (code) {
+                        1 -> "Monitoring connection is healthy"
+                        2 -> "Unable to reach monitoring API"
+                        else -> "Waiting for first response"
+                    }, modifier = Modifier.weight(1f), fontSize = AppType.caption, color = Mut,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     StatusLabel(code)
                     Spacer(Modifier.width(4.dp))
                     Icon24(Ic.ChevronD, Mut, 18.dp, Modifier.graphicsLayer { rotationZ = -90f }, "Open server details")
@@ -457,19 +509,6 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
                     Text(r.error ?: "", color = Err, fontSize = AppType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        }
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = 16.dp).size(54.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(Red, DeepRed, Blue)))
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                drawCircle(Color.White.copy(alpha = 0.18f), radius = size.minDimension * 0.42f,
-                    center = Offset(size.width * 0.75f, size.height * 0.22f))
-            }
-            Icon24(Ic.Server, Color.White, 27.dp)
         }
     }
 }
