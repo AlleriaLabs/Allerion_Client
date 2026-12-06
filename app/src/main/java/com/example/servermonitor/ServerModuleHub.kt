@@ -170,6 +170,7 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
                         }
                     }
                 }
+                AutoDiscoveryPanel(server)
             }
             Spacer(Modifier.height(26.dp))
         }
