@@ -507,15 +507,15 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                             Text("Explore Allerion", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
                             Text("Useful tools, all in one place.", color = Dim, fontSize = AppType.caption)
                         }
+                        // Only show tools that are universal to every monitored server.
+                        // OS- and application-specific modules belong in the selected server workspace,
+                        // where the server's advertised capabilities determine what is available.
                         val cards = listOf(
                             Triple(Ic.Server to "Server management", "Connections and diagnostics", Blue),
-                            Triple(Ic.Plug to "Integrations", "Connect your services", DeepRed),
-                            Triple(Ic.Activity to "Live activity", "See who's active", Green),
-                            Triple(Ic.Chart to "Analytics", "Understand usage trends", Blue),
-                            Triple(Ic.Heart to "People & access", "Manage accounts", Color(0xFFFF9DAF)),
-                            Triple(Ic.Download to "Media requests", "Requests and availability", Amber)
+                            Triple(Ic.Plug to "Integrations", "View configured Allerion integrations", DeepRed),
+                            Triple(Ic.Activity to "Activity & alerts", "Review events and system notifications", Green)
                         )
-                        val actions = listOf(onServerManagement, onIntegrations, onLiveUsers, onAnalytics, onUsers, onSeerrRequests)
+                        val actions = listOf(onServerManagement, onIntegrations, onActivity)
                         cards.chunked(2).forEachIndexed { rowIndex, pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 pair.forEachIndexed { columnIndex, item ->
