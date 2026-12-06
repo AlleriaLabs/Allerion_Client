@@ -407,8 +407,8 @@ fun App(p: SharedPreferences) {
     }
 }
 
-val Surf = Color(0xFF121720)
-val Surf2 = Color(0xFF1A2230)
+val Surf = Color(0xFF171426)
+val Surf2 = Color(0xFF211D35)
 
 fun JSONObject.str(k: String): String = if (!has(k) || isNull(k)) "" else optString(k)
 fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
