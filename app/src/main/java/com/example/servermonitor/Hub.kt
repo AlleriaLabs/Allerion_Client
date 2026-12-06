@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -142,6 +145,90 @@ fun SummaryStat(label: String, value: String, color: Color, modifier: Modifier) 
         Column(Modifier.padding(horizontal = 13.dp, vertical = 13.dp)) {
             Text(value, fontSize = AppType.title, fontWeight = FontWeight.ExtraBold, color = color, maxLines = 1)
             Text(label, fontSize = AppType.caption, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun FleetHealthRing(online: Int, offline: Int, checking: Int, total: Int) {
+    val resolved = online + offline
+    val progress = if (resolved == 0) 0f else online.toFloat() / resolved.toFloat()
+    val accent = when {
+        offline > 0 -> if (online == 0) Err else Amber
+        checking > 0 || total == 0 -> Blue
+        else -> Green
+    }
+    Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 7.dp.toPx()
+            drawArc(
+                color = Line,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            if (resolved > 0) {
+                drawArc(
+                    color = Green,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                if (offline > 0) {
+                    drawArc(
+                        color = Err,
+                        startAngle = -90f + 360f * progress,
+                        sweepAngle = 360f * offline / resolved.toFloat(),
+                        useCenter = false,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                }
+            } else {
+                drawArc(
+                    color = Blue.copy(alpha = 0.75f),
+                    startAngle = -90f,
+                    sweepAngle = 92f,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(if (resolved == 0) "—" else "${(progress * 100).roundToInt()}%",
+                color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("ONLINE", color = Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+        }
+    }
+}
+
+@Composable
+private fun FleetDistributionBar(online: Int, offline: Int, checking: Int, total: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Track)) {
+            if (total > 0) {
+                if (online > 0) Box(Modifier.weight(online.toFloat()).fillMaxHeight().background(Green))
+                if (offline > 0) Box(Modifier.weight(offline.toFloat()).fillMaxHeight().background(Err))
+                if (checking > 0) Box(Modifier.weight(checking.toFloat()).fillMaxHeight().background(Blue))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Green))
+                Spacer(Modifier.width(5.dp))
+                Text("$online online", color = Mut, fontSize = AppType.micro)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Err))
+                Spacer(Modifier.width(5.dp))
+                Text("$offline offline", color = Mut, fontSize = AppType.micro)
+            }
+            if (checking > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Blue))
+                Spacer(Modifier.width(5.dp))
+                Text("$checking checking", color = Mut, fontSize = AppType.micro)
+            }
         }
     }
 }
@@ -426,20 +513,18 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
 
                     Panel(Modifier.fillMaxWidth().staggerIn(0)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
-                                    .background((if (offline > 0) Amber else Green).copy(alpha = 0.13f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon24(if (offline > 0) Ic.Bell else Ic.Heart, if (offline > 0) Amber else Green, 21.dp)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("System health", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.SemiBold)
+                            FleetHealthRing(online, offline, codes.count { it == 0 }, servers.size)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("SYSTEM HEALTH", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
                                 Text(healthTitle, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
                                 Text(healthSubtitle, color = Mut, fontSize = AppType.small, lineHeight = 18.sp)
+                                if (servers.isNotEmpty()) StatusLabel(if (offline > 0) 2 else if (checking) 0 else 1)
                             }
-                            if (servers.isNotEmpty()) StatusLabel(if (offline > 0) 2 else if (checking) 0 else 1)
+                        }
+                        if (servers.isNotEmpty()) {
+                            Spacer(Modifier.height(15.dp))
+                            FleetDistributionBar(online, offline, codes.count { it == 0 }, servers.size)
                         }
                     }
 
