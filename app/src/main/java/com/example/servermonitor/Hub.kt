@@ -349,9 +349,9 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
         mutableStateOf(groupPreferences.getString("selected_group", "All groups") ?: "All groups")
     }
     var groupMenuExpanded by remember { mutableStateOf(false) }
-    fun keyOf(i: Int, sv: Server) = "$i|"+sv.url.trim().trimEnd('/').lowercase()
-    // Keep the Phase 2 fleet-wide health poll: every registered server is checked,
-    // regardless of the selected group, with bounded concurrency.
+    fun keyOf(i: Int, sv: Server) = "$i|" + sv.url.trim().trimEnd('/').lowercase()
+
+    // Keep fleet health current without blocking the UI; concurrency is bounded for larger installations.
     LaunchedEffect(servers) {
         while (true) {
             val gate = Semaphore(4)
@@ -376,6 +376,7 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
             delay(10_000L)
         }
     }
+
     val groups = servers.map { it.group.trim().ifEmpty { "Ungrouped" } }.distinct().sorted()
     LaunchedEffect(selectedGroup) {
         groupPreferences.edit().putString("selected_group", selectedGroup).apply()
@@ -386,125 +387,234 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
     val visibleServers = servers.mapIndexed { index, server -> index to server }
         .filter { (_, server) -> selectedGroup == "All groups" || server.group.trim().ifEmpty { "Ungrouped" } == selectedGroup }
     val codes = servers.mapIndexed { i, sv -> status[keyOf(i, sv)] ?: 0 }
-    val online = codes.count { it == 1 }; val offline = codes.count { it == 2 }
+    val online = codes.count { it == 1 }
+    val offline = codes.count { it == 2 }
+    val checking = codes.any { it == 0 }
     val availability = if (online + offline == 0) "–" else "${(online * 100f / (online + offline)).roundToInt()}%"
+    val healthTitle = when {
+        servers.isEmpty() -> "Your overview starts here"
+        offline > 0 -> "${offline} ${if (offline == 1) "server needs" else "servers need"} attention"
+        checking -> "Checking your servers"
+        else -> "Everything is running smoothly"
+    }
+    val healthSubtitle = when {
+        servers.isEmpty() -> "Connect a server to start seeing clear, useful health information."
+        offline > 0 -> "Some servers are not responding. Open Server management to review them."
+        checking -> "We're checking your connected servers and updating their status."
+        else -> "Your connected infrastructure is online. We'll let you know if anything changes."
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) {
         val wideLayout = maxWidth >= 720.dp
-        Column(Modifier.widthIn(max = 1100.dp).fillMaxHeight().fillMaxWidth().align(Alignment.TopCenter).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.widthIn(max = 1100.dp).fillMaxHeight().fillMaxWidth()
+                .align(Alignment.TopCenter).verticalScroll(rememberScrollState())
+        ) {
             HubHeader(
                 onSettings = onSettings,
                 onBack = if (serverManagementPage) onBack else null,
                 trailing = { if (!serverManagementPage) AboutInfoButton(onAbout) },
-                showSettings = serverManagementPage
+                showSettings = true
             )
-            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Column(Modifier.padding(top = 10.dp, bottom = 3.dp).staggerIn(0), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (serverManagementPage) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("INFRASTRUCTURE", fontSize = AppType.micro, fontWeight = FontWeight.Bold, color = Red, letterSpacing = 1.55.sp)
-                                Text("Servers", fontSize = AppType.title, fontWeight = FontWeight.Bold, color = Txt, letterSpacing = (-0.25).sp)
-                            }
-                            IconBtn(Ic.Plus, "Add server", plain = true, onClick = onAdd)
-                        }
-                        Text("Choose a server to open its available modules.", fontSize = AppType.small, color = Mut)
-                    } else {
-                        Text("ALLERIA LABS · INFRASTRUCTURE", fontSize = AppType.micro, fontWeight = FontWeight.Bold, color = Red, letterSpacing = 1.55.sp)
-                        Text("Control Center", fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, color = Txt, letterSpacing = (-0.5).sp)
-                        Text("Your infrastructure, connected and in view.", fontSize = AppType.small, color = Mut)
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                if (!serverManagementPage) {
+                    Column(Modifier.padding(top = 9.dp, bottom = 1.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR SPACE", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                        Text("Overview", color = Txt, fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+                        Text("A clear picture of what's happening across your systems.", color = Mut, fontSize = AppType.small)
                     }
-                }
-                if (!serverManagementPage) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HubModuleCard(Ic.Server, "Server Management", "Fleet, network and diagnostics", Color(0xFF77C7FF), Modifier.weight(1f).staggerIn(1), onServerManagement)
-                    HubModuleCard(Ic.Heart, "User Management", "Accounts, invitations and access", Color(0xFFFF8294), Modifier.weight(1f).staggerIn(2), onUsers)
-                }
-                if (!serverManagementPage) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HubModuleCard(Ic.Chart, "Jellyfin Analytics", "Viewing trends and rankings", Color(0xFFB7A2FF), Modifier.weight(1f).staggerIn(3), onAnalytics)
-                    HubModuleCard(Ic.Activity, "Live Users", "Who's online and watching", Color(0xFF62E0B0), Modifier.weight(1f).staggerIn(4), onLiveUsers, live = true)
-                }
-                if (!serverManagementPage) {
-                    HubModuleCard(Ic.Download, "Allervue Requests", "Your movie requests and availability", Color(0xFFFF8294),
-                        Modifier.fillMaxWidth().staggerIn(5), onSeerrRequests)
-                }
-                if (!serverManagementPage) {
-                    HomeActivityAlerts(onOpen = onActivity, modifier = Modifier.padding(top = 5.dp).staggerIn(6))
-                }
-                AnimatedVisibility(visible = serverManagementPage, enter = fadeIn(tween(240)) + androidx.compose.animation.expandVertically(tween(260)),
-                    exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(200))) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Panel(Modifier.fillMaxWidth().tap(onIntegrations)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFD6B4FF).copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center) { Icon24(Ic.Plug, Color(0xFFD6B4FF), 20.dp) }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Integration Center", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
-                                    Text("Connect Jellyfin, alerts and external services", color = Mut, fontSize = AppType.small)
+
+                    Panel(Modifier.fillMaxWidth().staggerIn(0)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                                    .background((if (offline > 0) Amber else Green).copy(alpha = 0.13f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon24(if (offline > 0) Ic.Bell else Ic.Heart, if (offline > 0) Amber else Green, 21.dp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("System health", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.SemiBold)
+                                Text(healthTitle, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                                Text(healthSubtitle, color = Mut, fontSize = AppType.small, lineHeight = 18.sp)
+                            }
+                            if (servers.isNotEmpty()) StatusLabel(if (offline > 0) 2 else if (checking) 0 else 1)
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SummaryStat("Servers", servers.size.toString(), Txt, Modifier.weight(1f))
+                        SummaryStat("Online", online.toString(), Green, Modifier.weight(1f))
+                        SummaryStat("Needs attention", offline.toString(), if (offline > 0) Err else Txt, Modifier.weight(1.2f))
+                    }
+
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Your servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                            Text(if (servers.isEmpty()) "No connections yet" else "$online online · $offline offline · $availability availability",
+                                color = Dim, fontSize = AppType.caption)
+                        }
+                        TextButton(onClick = onServerManagement) { Text("Manage", color = Red, fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (servers.isEmpty()) {
+                        Panel(Modifier.fillMaxWidth().staggerIn(2)) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Box(Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(Surf2), contentAlignment = Alignment.Center) {
+                                    Icon24(Ic.Server, Blue, 27.dp)
                                 }
-                                Icon24(Ic.ChevronD, Dim, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                                Text("Connect your first server", color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Add your Allerion monitoring service to see live performance, alerts and history here.",
+                                    color = Mut, fontSize = AppType.small, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                                Button(
+                                    onClick = onAdd,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+                                ) {
+                                    Icon24(Ic.Plus, Color.White, 17.dp)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Add a server")
+                                }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        visibleServers.take(3).forEach { (i, sv) ->
+                            key(keyOf(i, sv)) {
+                                ServerCard(
+                                    sv, keyOf(i, sv), expanded == i,
+                                    { onExpand(if (expanded == i) null else i) },
+                                    { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                    Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv)
+                                )
                             }
                         }
-                if (servers.isEmpty()) {
-                    Panel(Modifier.staggerIn(1)) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Surf2), contentAlignment = Alignment.Center) { Icon24(Ic.Server, Mut, 26.dp) }
-                            Spacer(Modifier.height(14.dp))
-                            Text("No servers yet", fontSize = AppType.titleSmall, fontWeight = FontWeight.SemiBold, color = Txt)
-                            Spacer(Modifier.height(4.dp))
-                            Text("Add the ALLERION monitoring service running on your home server to start watching it.", fontSize = AppType.body, color = Mut, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(18.dp))
+                        if (servers.size > 3) {
+                            TextButton(onClick = onServerManagement, modifier = Modifier.align(Alignment.End)) {
+                                Text("View all ${servers.size} servers", color = Red)
+                            }
+                        }
+                    }
+
+                    HomeActivityAlerts(onOpen = onActivity, modifier = Modifier.padding(top = 2.dp).staggerIn(4))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Explore Allerion", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                            Text("Useful tools, all in one place.", color = Dim, fontSize = AppType.caption)
+                        }
+                        val cards = listOf(
+                            Triple(Ic.Server, "Server management", "Connections and diagnostics", Blue),
+                            Triple(Ic.Plug, "Integrations", "Connect your services", DeepRed),
+                            Triple(Ic.Activity, "Live activity", "See who's active", Green),
+                            Triple(Ic.Chart, "Analytics", "Understand usage trends", Blue),
+                            Triple(Ic.Heart, "People & access", "Manage accounts", Color(0xFFFF9DAF)),
+                            Triple(Ic.Download, "Media requests", "Requests and availability", Amber)
+                        )
+                        val actions = listOf(onServerManagement, onIntegrations, onLiveUsers, onAnalytics, onUsers, onSeerrRequests)
+                        cards.chunked(2).forEachIndexed { rowIndex, pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEachIndexed { columnIndex, item ->
+                                    val index = rowIndex * 2 + columnIndex
+                                    HubModuleCard(item.first, item.second, item.third, item.fourth,
+                                        Modifier.weight(1f).staggerIn(5 + index), actions[index])
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        SummaryStat("Servers", "${servers.size}", Txt, Modifier.weight(1f))
-                        SummaryStat("Online", "$online", Green, Modifier.weight(1f))
-                        SummaryStat("Offline", "$offline", if (offline > 0) Err else Txt, Modifier.weight(1f))
-                        SummaryStat("Availability", availability, Txt, Modifier.weight(1.25f))
+                    Column(Modifier.padding(top = 9.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("INFRASTRUCTURE", color = Red, fontSize = AppType.micro, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Server management", color = Txt, fontSize = AppType.displaySmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+                                Text("Manage connections and inspect server health.", color = Mut, fontSize = AppType.small)
+                            }
+                            IconBtn(Ic.Plus, "Add server", plain = false, onClick = onAdd)
+                        }
                     }
+
+                    Panel(Modifier.fillMaxWidth().tap(onIntegrations)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Blue.copy(alpha = 0.13f)),
+                                contentAlignment = Alignment.Center) { Icon24(Ic.Plug, Blue, 20.dp) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Integration center", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                                Text("Connect Allerion with your services and devices.", color = Mut, fontSize = AppType.small)
+                            }
+                            Icon24(Ic.ChevronD, Dim, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                        }
+                    }
+
+                    if (servers.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().staggerIn(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SummaryStat("Servers", servers.size.toString(), Txt, Modifier.weight(1f))
+                            SummaryStat("Online", online.toString(), Green, Modifier.weight(1f))
+                            SummaryStat("Offline", offline.toString(), if (offline > 0) Err else Txt, Modifier.weight(1f))
+                            SummaryStat("Availability", availability, Txt, Modifier.weight(1.2f))
+                        }
+                    }
+
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Fleet view", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
                             Text("${visibleServers.size} of ${servers.size} servers", color = Dim, fontSize = AppType.caption)
                         }
-                        Box {
-                            OutlinedButton(onClick = { groupMenuExpanded = true }, shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Txt)) {
-                                Text(selectedGroup, color = Txt, fontSize = AppType.small)
-                                Spacer(Modifier.width(6.dp))
-                                Icon24(Ic.ChevronD, Mut, 16.dp)
-                            }
-                            DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("All groups") },
-                                    onClick = { selectedGroup = "All groups"; groupMenuExpanded = false }
-                                )
-                                groups.forEach { group ->
-                                    DropdownMenuItem(
-                                        text = { Text(group) },
-                                        onClick = { selectedGroup = group; groupMenuExpanded = false }
-                                    )
+                        if (groups.size > 1) {
+                            Box {
+                                OutlinedButton(
+                                    onClick = { groupMenuExpanded = true },
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Surf2, contentColor = Txt)
+                                ) {
+                                    Text(selectedGroup, color = Txt, fontSize = AppType.small)
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon24(Ic.ChevronD, Mut, 16.dp)
+                                }
+                                DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("All groups") }, onClick = { selectedGroup = "All groups"; groupMenuExpanded = false })
+                                    groups.forEach { group ->
+                                        DropdownMenuItem(text = { Text(group) }, onClick = { selectedGroup = group; groupMenuExpanded = false })
+                                    }
                                 }
                             }
                         }
                     }
-                    if (visibleServers.isEmpty()) {
-                        Panel {
-                            Text("No servers in this group", color = Mut, fontSize = AppType.body)
+
+                    if (servers.isEmpty()) {
+                        Panel(Modifier.staggerIn(2)) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Box(Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(Surf2), contentAlignment = Alignment.Center) {
+                                    Icon24(Ic.Server, Blue, 27.dp)
+                                }
+                                Text("No servers connected", color = Txt, fontSize = AppType.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Add a server to begin monitoring its health and performance.", color = Mut,
+                                    fontSize = AppType.small, textAlign = TextAlign.Center)
+                                Button(onClick = onAdd, shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) {
+                                    Icon24(Ic.Plus, Color.White, 17.dp); Spacer(Modifier.width(7.dp)); Text("Add a server")
+                                }
+                            }
                         }
+                    } else if (visibleServers.isEmpty()) {
+                        Panel { Text("No servers in this group.", color = Mut, fontSize = AppType.body) }
                     } else if (wideLayout) {
                         visibleServers.chunked(2).forEachIndexed { rowIndex, pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 pair.forEachIndexed { columnIndex, entry ->
                                     val (i, sv) = entry
                                     key(keyOf(i, sv)) {
-                                        ServerCard(sv, keyOf(i, sv), expanded == i, { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
-                                            { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) }, Modifier.weight(1f).staggerIn(rowIndex * 2 + columnIndex + 2), FleetPresenceStore.lastSeen(context, sv))
+                                        ServerCard(sv, keyOf(i, sv), expanded == i,
+                                            { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                            { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                            Modifier.weight(1f).staggerIn(rowIndex * 2 + columnIndex + 2), FleetPresenceStore.lastSeen(context, sv))
                                     }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -513,21 +623,19 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                     } else {
                         visibleServers.forEach { (i, sv) ->
                             key(keyOf(i, sv)) {
-                                ServerCard(sv, keyOf(i, sv), expanded == i, { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
-                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) }, Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv))
+                                ServerCard(sv, keyOf(i, sv), expanded == i,
+                                    { onExpand(if (expanded == i) null else i) }, { onOpen(i) }, { onEdit(i) }, { onDelete(i) },
+                                    { status[keyOf(i, sv)] = it; if (it == 1) FleetPresenceStore.recordSuccess(context, sv) },
+                                    Modifier.staggerIn(i + 2), FleetPresenceStore.lastSeen(context, sv))
                             }
                         }
                     }
                 }
-                    }
-                }
-                Spacer(Modifier.height(124.dp))
+                Spacer(Modifier.height(36.dp))
             }
         }
-        if (!serverManagementPage) { /* Add Server is available inside Server Management only. */ }
     }
 }
-
 @Composable
 fun RefreshPanel() {
     val ctx = LocalContext.current
