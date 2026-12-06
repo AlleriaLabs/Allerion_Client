@@ -29,7 +29,7 @@ object SecureServerStore {
         val array = JSONArray(legacy)
         val servers = List(array.length()) { index ->
             val item = array.getJSONObject(index)
-            Server(item.optString("name"), item.optString("url"), item.optString("token"), item.optString("group", "Ungrouped"))
+            Server(item.optString("name"), item.optString("url"), item.optString("token"), item.optString("group", "Ungrouped"), item.optString("category", "Others"))
         }
         val oldUrl = prefs.getString("url", "").orEmpty()
         val migrated = if (servers.isEmpty() && oldUrl.isNotBlank()) {
@@ -49,7 +49,8 @@ object SecureServerStore {
                 .put("name", server.name)
                 .put("url", server.url)
                 .put("token", server.token)
-                .put("group", server.group))
+                .put("group", server.group)
+                .put("category", server.category))
         }
         val encrypted = encrypt(array.toString())
         val committed = prefs.edit()
@@ -65,7 +66,7 @@ object SecureServerStore {
         val array = JSONArray(json)
         return List(array.length()) { index ->
             val item = array.getJSONObject(index)
-            Server(item.optString("name"), item.optString("url"), item.optString("token"), item.optString("group", "Ungrouped"))
+            Server(item.optString("name"), item.optString("url"), item.optString("token"), item.optString("group", "Ungrouped"), item.optString("category", "Others"))
         }
     }
 
