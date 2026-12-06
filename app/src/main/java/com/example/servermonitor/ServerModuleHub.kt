@@ -22,7 +22,29 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+private data class ServerModule(val id: String, val title: String, val description: String, val icon: Ic, val tint: Color)
 private data class DiscoveredService(val name: String, val detail: String, val state: String)
+
+private val serverModules = listOf(
+    ServerModule("server", "Server Management", "Live health, resources, network and power", Ic.Server, Color(0xFF28D7E5)),
+    ServerModule("live", "Live activity", "Connected clients and active sessions", Ic.Activity, Color(0xFF54D6B0)),
+    ServerModule("users", "Account management", "Accounts, invitations and access controls", Ic.Heart, Color(0xFF9A8CFF)),
+    ServerModule("requests", "Media requests", "Requests, status and availability", Ic.Download, Color(0xFFFFC477)),
+    ServerModule("analytics", "Media analytics", "Usage trends and service reports", Ic.Chart, Color(0xFF8FB8FF)),
+    ServerModule("adguard", "AdGuard Management", "DNS protection, clients and filtering", Ic.Plug, Color(0xFF7ED7C5))
+)
+
+private fun serviceSupportsModule(service: DiscoveredService, moduleId: String): Boolean {
+    val identity = "${service.name} ${service.detail}".lowercase()
+    return when (moduleId) {
+        "live" -> listOf("live users", "jellyfin", "media server").any { it in identity }
+        "users" -> listOf("user management", "jfa-go", "jfago", "account management").any { it in identity }
+        "requests" -> listOf("allervue request", "seerr", "jellyseerr", "media request").any { it in identity }
+        "analytics" -> listOf("allerflux", "jellyfin analysis", "jellyfin analytics", "media analytics").any { it in identity }
+        "adguard" -> "adguard" in identity
+        else -> false
+    }
+}
 
 private fun metricText(json: JSONObject, suffix: String = "%", vararg keys: String): String {
     for (key in keys) {
@@ -108,6 +130,25 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
                 }
             }
             if (!loading && online) {
+                val availableModules = serverModules.filter { module ->
+                    module.id == "server" || discoveredServices.any { serviceSupportsModule(it, module.id) }
+                }
+                Text("AVAILABLE FUNCTIONS", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                availableModules.forEachIndexed { index, module ->
+                    Panel(Modifier.staggerIn(index), onClick = { onOpenModule(module.id) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(48.dp).background(module.tint.copy(alpha = 0.12f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                                Icon24(module.icon, module.tint, 23.dp)
+                            }
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(module.title, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
+                                Text(module.description, color = Mut, fontSize = AppType.small)
+                            }
+                            Icon24(Ic.ChevronD, Dim, 19.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                        }
+                    }
+                }
                 Text("CONFIGURED SERVICES", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 if (discoveredServices.isEmpty()) {
                     Panel { Text("No configured services discovered on this server.", color = Mut, fontSize = AppType.small) }
