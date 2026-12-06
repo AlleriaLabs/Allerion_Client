@@ -23,12 +23,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private data class ServerModule(val id: String, val title: String, val description: String, val icon: Ic, val tint: Color)
+private data class DiscoveredService(val name: String, val detail: String, val state: String)
 private val serverModules = listOf(
     ServerModule("server", "Server Management", "Live health, resources, network and power", Ic.Server, Color(0xFF28D7E5)),
-    ServerModule("live", "Live Users", "Connected devices and current playback", Ic.Activity, Color(0xFF54D6B0)),
-    ServerModule("users", "User Management", "Accounts, invitations and access controls", Ic.Heart, Color(0xFF9A8CFF)),
-    ServerModule("requests", "Allervue Requests", "Movie requests, status and availability", Ic.Download, Color(0xFFFFC477)),
-    ServerModule("analytics", "Jellyfin Analysis", "Viewing trends, library and usage reports", Ic.Chart, Color(0xFF8FB8FF)),
+    ServerModule("live", "Live activity", "Connected clients and active sessions", Ic.Activity, Color(0xFF54D6B0)),
+    ServerModule("users", "Account management", "Accounts, invitations and access controls", Ic.Heart, Color(0xFF9A8CFF)),
+    ServerModule("requests", "Media requests", "Requests, status and availability", Ic.Download, Color(0xFFFFC477)),
+    ServerModule("analytics", "Media analytics", "Usage trends and service reports", Ic.Chart, Color(0xFF8FB8FF)),
     ServerModule("adguard", "AdGuard Management", "DNS protection, clients and filtering", Ic.Plug, Color(0xFF7ED7C5))
 )
 
@@ -79,6 +80,7 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
     var error by remember(server.url, server.token) { mutableStateOf<String?>(null) }
     var stats by remember(server.url, server.token) { mutableStateOf<JSONObject?>(null) }
     var supported by remember(server.url, server.token) { mutableStateOf(setOf<String>()) }
+    var discoveredServices by remember(server.url, server.token) { mutableStateOf<List<DiscoveredService>>(emptyList()) }
     var refresh by remember { mutableIntStateOf(0) }
     LaunchedEffect(server.url, server.token, refresh) {
         loading = true; error = null
@@ -92,7 +94,21 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
             }
             stats = result.first
             supported = setOf("server") + serverModules.filter { it.id != "server" && advertisedFeature(result.second, result.third, it.id) }.map { it.id }
-        } catch (e: Exception) { stats = null; supported = emptySet(); error = friendlyError(e) }
+            val items = result.third?.optJSONArray("items") ?: result.third?.optJSONArray("integrations") ?: JSONArray()
+            discoveredServices = (0 until items.length()).mapNotNull { index ->
+                val item = items.optJSONObject(index) ?: return@mapNotNull null
+                val name = item.optString("name").ifBlank { item.optString("display_name") }.ifBlank { item.optString("id") }.ifBlank { item.optString("type") }
+                if (name.isBlank()) return@mapNotNull null
+                val state = item.optString("status").ifBlank {
+                    when {
+                        item.optBoolean("configured", false) || item.optBoolean("enabled", false) -> "Configured"
+                        else -> "Not configured"
+                    }
+                }
+                val detail = item.optString("description").ifBlank { item.optString("type").takeIf { it.isNotBlank() } ?: "Discovered integration" }
+                DiscoveredService(name, detail, state)
+            }.distinctBy { it.name.lowercase() }
+        } catch (e: Exception) { stats = null; supported = emptySet(); discoveredServices = emptyList(); error = friendlyError(e) }
         finally { loading = false }
     }
     val online = stats != null
@@ -140,7 +156,26 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
                         }
                     }
                 }
-                if (supported.size == 1) Panel { Text("No additional integrations detected", color = Txt, fontWeight = FontWeight.SemiBold); Text("Modules appear automatically when supported services are discovered on this server.", color = Mut, fontSize = AppType.small) }
+                if (supported.size == 1 && discoveredServices.isEmpty()) Panel { Text("No additional integrations detected", color = Txt, fontWeight = FontWeight.SemiBold); Text("This server is still monitored for its core health and performance. Optional modules appear when supported services are advertised.", color = Mut, fontSize = AppType.small) }
+                if (discoveredServices.isNotEmpty()) {
+                    Text("DISCOVERED SERVICES", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    discoveredServices.forEachIndexed { index, service ->
+                        Panel(Modifier.staggerIn(index)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(38.dp).background(Blue.copy(alpha = 0.12f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                    Icon24(Ic.Plug, Blue, 19.dp)
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(service.name, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(service.detail, color = Mut, fontSize = AppType.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(service.state, color = if (service.state.equals("connected", true) || service.state.equals("configured", true) || service.state.equals("running", true)) Green else Dim,
+                                    fontSize = AppType.micro, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
                 AccountAccessPanel(server)
             }
             Spacer(Modifier.height(26.dp))
