@@ -473,14 +473,12 @@ fun ServerCard(sv: Server, statusKey: String, expanded: Boolean, onToggle: () ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(sv.name, modifier = Modifier.weight(1f), fontSize = AppType.bodyStrong,
                         fontWeight = FontWeight.Bold, color = Txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (sv.group.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(Modifier.clip(CircleShape).background(groupAccent.copy(alpha = 0.16f))
-                            .border(1.dp, groupAccent.copy(alpha = 0.32f), CircleShape)
-                            .padding(horizontal = 11.dp, vertical = 6.dp)) {
-                            Text(sv.group, color = groupAccent, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.clip(CircleShape).background(groupAccent.copy(alpha = 0.16f))
+                        .border(1.dp, groupAccent.copy(alpha = 0.32f), CircleShape)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)) {
+                        Text(sv.category, color = groupAccent, fontSize = AppType.micro, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -646,13 +644,6 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
          onAbout: () -> Unit = {}) {
     val context = LocalContext.current
     val status = remember { mutableStateMapOf<String, Int>() }
-    val groupPreferences = remember(context) {
-        context.getSharedPreferences("fleet_preferences", android.content.Context.MODE_PRIVATE)
-    }
-    var selectedGroup by remember(groupPreferences) {
-        mutableStateOf(groupPreferences.getString("selected_group", "All groups") ?: "All groups")
-    }
-    var groupMenuExpanded by remember { mutableStateOf(false) }
     fun keyOf(i: Int, sv: Server) = "$i|" + sv.url.trim().trimEnd('/').lowercase()
 
     // Keep fleet health current without blocking the UI; concurrency is bounded for larger installations.
@@ -681,15 +672,7 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
         }
     }
 
-    val groups = servers.map { it.group.trim().ifEmpty { "Ungrouped" } }.distinct().sorted()
-    LaunchedEffect(selectedGroup) {
-        groupPreferences.edit().putString("selected_group", selectedGroup).apply()
-    }
-    LaunchedEffect(groups) {
-        if (selectedGroup != "All groups" && selectedGroup !in groups) selectedGroup = "All groups"
-    }
     val visibleServers = servers.mapIndexed { index, server -> index to server }
-        .filter { (_, server) -> selectedGroup == "All groups" || server.group.trim().ifEmpty { "Ungrouped" } == selectedGroup }
     val codes = servers.mapIndexed { i, sv -> status[keyOf(i, sv)] ?: 0 }
     val online = codes.count { it == 1 }
     val offline = codes.count { it == 2 }
@@ -854,30 +837,9 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                         }
                     }
 
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
-                            Text("${visibleServers.size} of ${servers.size} servers", color = Dim, fontSize = AppType.caption)
-                        }
-                        if (groups.size > 1) {
-                            Box {
-                                OutlinedButton(
-                                    onClick = { groupMenuExpanded = true },
-                                    shape = RoundedCornerShape(13.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Surf2, contentColor = Txt)
-                                ) {
-                                    Text(selectedGroup, color = Txt, fontSize = AppType.small)
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon24(Ic.ChevronD, Mut, 16.dp)
-                                }
-                                DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
-                                    DropdownMenuItem(text = { Text("All groups") }, onClick = { selectedGroup = "All groups"; groupMenuExpanded = false })
-                                    groups.forEach { group ->
-                                        DropdownMenuItem(text = { Text(group) }, onClick = { selectedGroup = group; groupMenuExpanded = false })
-                                    }
-                                }
-                            }
-                        }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Connected servers", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.Bold)
+                        Text("${visibleServers.size} servers", color = Dim, fontSize = AppType.caption)
                     }
 
                     if (servers.isEmpty()) {
@@ -896,8 +858,6 @@ fun Home(servers: List<Server>, expanded: Int?, onExpand: (Int?) -> Unit, onOpen
                                 }
                             }
                         }
-                    } else if (visibleServers.isEmpty()) {
-                        Panel { Text("No servers in this group.", color = Mut, fontSize = AppType.body) }
                     } else if (wideLayout) {
                         visibleServers.chunked(2).forEachIndexed { rowIndex, pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1218,7 +1178,6 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
     // Existing legacy credentials are retained privately for one-time account migration.
     var legacyToken by remember { mutableStateOf(sv?.token?.takeUnless { it.startsWith("bearer:") } ?: "") }
     var sessionToken by remember { mutableStateOf(sv?.token?.takeIf { it.startsWith("bearer:") } ?: "") }
-    var group by remember { mutableStateOf(sv?.group ?: "Ungrouped") }
     val categories = listOf("Media", "Security", "Front-end", "Back-end", "Productivity", "Others")
     var category by remember { mutableStateOf(sv?.category?.takeIf { it in categories } ?: "Others") }
     var categoryExpanded by remember { mutableStateOf(false) }
@@ -1259,7 +1218,6 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
         Panel {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Server name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(group, { group = it }, label = { Text("Group / location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1309,7 +1267,7 @@ fun EditServer(sv: Server?, onSave: (Server) -> Unit, onDelete: () -> Unit, onCa
         Button({
             if (!valid()) test = false to "Invalid server address."
             else if (sessionToken.isBlank() && legacyToken.isBlank()) test = false to "Sign in and test the connection before saving."
-            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, group.trim().ifEmpty { "Ungrouped" }, category))
+            else onSave(Server(name.trim().ifEmpty { "My server" }, clean(), sessionToken.ifBlank { legacyToken }, category = category))
         }, Modifier.fillMaxWidth().height(52.dp), enabled = addr.isNotBlank() && (sessionToken.isNotBlank() || legacyToken.isNotBlank()), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Txt)) { Text("Save server", fontWeight = FontWeight.SemiBold) }
         if (sv != null) OutlinedButton(onDelete, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Remove server", color = Err) }
