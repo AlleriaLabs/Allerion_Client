@@ -7,12 +7,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+private data class DockerContainerTile(val name: String, val state: String)
 
 @Composable
 fun DockerContainersPanel(server: Server) {
@@ -43,16 +45,21 @@ fun DockerContainersPanel(server: Server) {
     }
 
     val rows = containers?.optJSONArray("items")
-    val count = rows?.length() ?: 0
-    val running = (0 until count).count { rows?.optJSONObject(it)?.optString("state") == "running" }
-    val stopped = count - running
+    val tiles = (0 until (rows?.length() ?: 0)).mapNotNull { index ->
+        val item = rows?.optJSONObject(index) ?: return@mapNotNull null
+        DockerContainerTile(
+            name = item.optString("name").ifBlank { "Unnamed container" },
+            state = item.optString("state").ifBlank { "unknown" }
+        )
+    }
+    val running = tiles.count { it.state.equals("running", true) }
+    val stopped = tiles.size - running
 
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Label("Docker Engine")
                 Text("Containers on this server", color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold)
-                Text("Read-only container inventory", color = Mut, fontSize = AppType.caption)
             }
             TextButton(onClick = { refresh++ }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Red)
@@ -73,46 +80,71 @@ fun DockerContainersPanel(server: Server) {
         } else {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DockerMetric("TOTAL", count.toString(), Modifier.weight(1f))
+                DockerMetric("TOTAL", tiles.size.toString(), Modifier.weight(1f))
                 DockerMetric("RUNNING", running.toString(), Modifier.weight(1f))
                 DockerMetric("STOPPED", stopped.toString(), Modifier.weight(1f))
             }
-            Spacer(Modifier.height(10.dp))
-            Text("SOURCE  ·  Docker Engine API", color = Dim, fontSize = AppType.micro, fontWeight = FontWeight.Bold)
-            if (count == 0) {
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            if (tiles.isEmpty()) {
                 Text("Docker is connected, but no containers were returned.", color = Mut, fontSize = AppType.small)
             } else {
-                for (index in 0 until count) {
-                    val item = rows?.optJSONObject(index) ?: continue
-                    val name = item.optString("name").ifBlank { "Unnamed container" }
-                    val state = item.optString("state", "unknown")
-                    val ports = item.optJSONArray("ports")
-                    val portText = if (ports == null || ports.length() == 0) "No published ports" else
-                        (0 until ports.length()).mapNotNull { portIndex ->
-                            val port = ports.optJSONObject(portIndex) ?: return@mapNotNull null
-                            val publicPort = if (port.isNull("public_port")) "" else port.optString("public_port") + " → "
-                            val privatePort = if (port.isNull("private_port")) "?" else port.optString("private_port")
-                            publicPort + privatePort + "/" + port.optString("type", "tcp")
-                        }.distinct().joinToString(" · ")
-                    HorizontalDivider(color = Line.copy(alpha = 0.65f), modifier = Modifier.padding(vertical = 8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(name, color = Txt, fontSize = AppType.small, fontWeight = FontWeight.SemiBold)
-                            Text(item.optString("image"), color = Mut, fontSize = AppType.caption, maxLines = 2)
-                            Text(portText, color = Dim, fontSize = AppType.caption)
-                            Text("Status: " + item.optString("status", state), color = Mut, fontSize = AppType.caption)
+                tiles.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { container ->
+                            DockerContainerGridTile(container, Modifier.weight(1f))
                         }
-                        Text(
-                            state.replaceFirstChar { it.uppercase() },
-                            color = if (state == "running") Green else Amber,
-                            fontSize = AppType.caption,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
-            Text("Container controls are disabled. Allerion only reads Docker status and metadata.", color = Dim, fontSize = AppType.caption)
+            Text("Read-only Docker inventory", color = Dim, fontSize = AppType.caption)
+        }
+    }
+}
+
+@Composable
+private fun DockerContainerGridTile(container: DockerContainerTile, modifier: Modifier = Modifier) {
+    val isRunning = container.state.equals("running", true)
+    Surface(
+        modifier = modifier,
+        color = Surf2,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Box(
+                Modifier.size(34.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon24(Ic.Plug, if (isRunning) Green else Dim, 22.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    container.name,
+                    color = Txt,
+                    fontSize = AppType.small,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PulseDot(if (isRunning) Green else Amber, isRunning, 6.dp)
+                    Text(
+                        container.state.replaceFirstChar { it.uppercase() },
+                        color = if (isRunning) Green else Amber,
+                        fontSize = AppType.caption,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
