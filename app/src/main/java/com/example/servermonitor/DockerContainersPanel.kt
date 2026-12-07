@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,36 +113,39 @@ private fun DockerContainerGridTile(container: DockerContainerTile, modifier: Mo
         color = Surf2,
         shape = RoundedCornerShape(14.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 112.dp)
+                .padding(horizontal = 13.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalAlignment = Alignment.Start
         ) {
             Box(
-                Modifier.size(34.dp),
+                Modifier.size(36.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon24(Ic.Plug, if (isRunning) Green else Dim, 22.dp)
+                Icon24(Ic.Plug, if (isRunning) Green else Dim, 23.dp)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = container.name,
+                color = Txt,
+                fontSize = AppType.small,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = AppType.bodyStrong,
+                softWrap = true
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PulseDot(if (isRunning) Green else Amber, isRunning, 6.dp)
                 Text(
-                    container.name,
-                    color = Txt,
-                    fontSize = AppType.small,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    container.state.replaceFirstChar { it.uppercase() },
+                    color = if (isRunning) Green else Amber,
+                    fontSize = AppType.caption,
+                    fontWeight = FontWeight.Medium
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    PulseDot(if (isRunning) Green else Amber, isRunning, 6.dp)
-                    Text(
-                        container.state.replaceFirstChar { it.uppercase() },
-                        color = if (isRunning) Green else Amber,
-                        fontSize = AppType.caption,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
             }
         }
     }
