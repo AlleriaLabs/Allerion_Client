@@ -149,28 +149,7 @@ fun ServerModuleHub(server: Server, onBack: () -> Unit, onOpenModule: (String) -
                         }
                     }
                 }
-                Text("CONFIGURED SERVICES", color = Dim, fontSize = AppType.caption, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                if (discoveredServices.isEmpty()) {
-                    Panel { Text("No configured services discovered on this server.", color = Mut, fontSize = AppType.small) }
-                } else {
-                    discoveredServices.forEachIndexed { index, service ->
-                        Panel(Modifier.staggerIn(index)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(38.dp).background(Blue.copy(alpha = 0.12f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                    Icon24(Ic.Plug, Blue, 19.dp)
-                                }
-                                Spacer(Modifier.width(11.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(service.name, color = Txt, fontSize = AppType.bodyStrong, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(service.detail, color = Mut, fontSize = AppType.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                                Text(service.state, color = if (service.state.equals("connected", true) || service.state.equals("configured", true) || service.state.equals("running", true)) Green else Dim,
-                                    fontSize = AppType.micro, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-                AutoDiscoveryPanel(server)
+                DockerContainersPanel(server)
             }
             Spacer(Modifier.height(26.dp))
         }
