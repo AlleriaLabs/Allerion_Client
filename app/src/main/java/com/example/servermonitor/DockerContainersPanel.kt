@@ -1,5 +1,6 @@
 package com.example.servermonitor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -108,45 +109,65 @@ fun DockerContainersPanel(server: Server) {
 @Composable
 private fun DockerContainerGridTile(container: DockerContainerTile, modifier: Modifier = Modifier) {
     val isRunning = container.state.equals("running", true)
+    val statusColor = if (isRunning) Green else Amber
     Surface(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 132.dp),
         color = Surf2,
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(
+            1.dp,
+            if (isRunning) Green.copy(alpha = 0.16f) else Dim.copy(alpha = 0.24f)
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 112.dp)
-                .padding(horizontal = 13.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-            horizontalAlignment = Alignment.Start
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Box(
-                Modifier.size(36.dp),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon24(Ic.Plug, if (isRunning) Green else Dim, 23.dp)
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = Red.copy(alpha = 0.12f)
+                ) {
+                    Box(
+                        modifier = Modifier.size(42.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon24(Ic.Plug, Red, 24.dp)
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = statusColor.copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PulseDot(statusColor, isRunning, 6.dp)
+                        Text(
+                            text = container.state.replaceFirstChar { it.uppercase() },
+                            color = statusColor,
+                            fontSize = AppType.caption,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
             Text(
                 text = container.name,
                 color = Txt,
-                fontSize = AppType.small,
+                fontSize = AppType.bodyStrong,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = AppType.bodyStrong,
                 softWrap = true
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                PulseDot(if (isRunning) Green else Amber, isRunning, 6.dp)
-                Text(
-                    container.state.replaceFirstChar { it.uppercase() },
-                    color = if (isRunning) Green else Amber,
-                    fontSize = AppType.caption,
-                    fontWeight = FontWeight.Medium
-                )
-            }
         }
     }
 }
